@@ -17,9 +17,16 @@ const hach_2 = require("../../utils/security/hach");
 const user_types_1 = require("./user.types");
 const nanoid_1 = require("nanoid");
 const config_1 = require("../../config/config");
+// import { s3Config } from "../../aws/s3.services";
+const friendRequest_repo_1 = require("../../DB/repo/friendRequest.repo");
+const node_crypto_1 = require("node:crypto");
+const client_s3_1 = require("@aws-sdk/client-s3");
+const cloudflare_config_1 = require("../../cloudflare/cloudflare.config");
+const user_model_1 = require("../../DB/models/user.model");
 class UserService {
     name = "ahmed";
     userRepo = new user_repo_1.UserRepo();
+    friendRequestRepo = new friendRequest_repo_1.FriendRequestRepo();
     constructor() { }
     async signupServices(data) {
         const isExist = await this.userRepo.findOne({
@@ -178,5 +185,202 @@ class UserService {
             }
         };
     }
+    async resendOtpService({ email }) {
+        const user = await this.userRepo.findOne({ email });
+        if (!user) {
+            throw new error_handel_1.NotFoundException("user not found");
+        }
+        if (user.confirmedAt) {
+            throw new error_handel_1.BadRequestException("email already confirmed");
+        }
+        const resendKey = (0, redis_services_1.resendOtpKey)(user._id);
+        const resendStatus = await redis_connection_1.redisClient.get(resendKey);
+        if (resendStatus === "1") {
+            const ttl = await redis_connection_1.redisClient.ttl(resendKey);
+            throw new error_handel_1.BadRequestException(`please wait ${Math.max(ttl, 0)} second before requesting another OTP`);
+        }
+        const otp = (0, createOtp_1.random)(6);
+        await redis_connection_1.redisClient.set((0, redis_services_1.confirmEmailKey)(user._id), await (0, hach_1.createHash)(otp), {
+            expiration: {
+                type: "EX",
+                value: 5 * 60
+            }
+        });
+        await redis_connection_1.redisClient.set(resendKey, "1", {
+            expiration: {
+                type: "EX",
+                value: 60
+            }
+        });
+        await redis_connection_1.redisClient.del((0, redis_services_1.attemptsKey)(user._id));
+        await (0, sendEmail_1.sendEmail)({
+            to: user.email,
+            subject: "confirm email",
+            html: (0, emailTemplate_1.emailTemplate)({
+                otp,
+                subject: "confirm email"
+            })
+        });
+        return {
+            data: {
+                msg: "OTP sent successfully"
+            }
+        };
+    }
+    // async presignerCreate(filename : string , contentType : string , userId : string|Types.ObjectId){
+    //     const {key, url}= await s3Config.createPresignedURL({
+    //         filename,
+    //         ContentType : contentType,
+    //         path : `presigned/${userId}/profileImage`
+    //     })
+    //     return {
+    //         data : {
+    //             key ,
+    //             url
+    //         }
+    //     }
+    // }
+    async sendFriendRequest(from, to) {
+        const user = await this.userRepo.findOne({
+            _id: to
+        });
+        if (!user) {
+            throw new error_handel_1.NotFoundException("user not found");
+        }
+        const friendRequest = await this.friendRequestRepo.create({
+            from,
+            to,
+        });
+        return {
+            data: {
+                friendRequest
+            }
+        };
+    }
+    async listFriendRequest(userId) {
+        const friendRequests = await this.userRepo.find({
+            $or: [
+                { to: userId },
+                { from: userId }
+            ],
+            status: user_types_1.FriendRequestEnum.pending
+        }, {
+            populate: [
+                {
+                    path: "from",
+                    match: {
+                        _id: {
+                            $ne: userId
+                        }
+                    }
+                }, {
+                    path: "to",
+                    match: {
+                        _id: { $ne: userId }
+                    }
+                }
+            ]
+        });
+        return {
+            data: {
+                friendRequests
+            }
+        };
+    }
+    async friendRequestResponse(userId, friendReq, status) {
+        const friendRequest = await this.friendRequestRepo.findOne({
+            _id: friendReq,
+            to: userId
+        });
+        if (!friendRequest) {
+            throw new error_handel_1.NotFoundException();
+        }
+        if (friendRequest.status != user_types_1.FriendRequestEnum.pending) {
+            throw new error_handel_1.BadRequestException("friend request not pending");
+        }
+        friendRequest.status = status;
+        await friendRequest.save();
+        return {
+            data: {
+                friendRequest
+            }
+        };
+    }
+    async uploadFile(file) {
+        const fileKey = `${(0, node_crypto_1.randomUUID)()}-${file.originalname}`;
+        const command = new client_s3_1.PutObjectCommand({
+            Bucket: config_1.R2_BUCKET_NAME,
+            Key: fileKey,
+            Body: file.buffer,
+            ContentType: file.mimetype
+        });
+        return {
+            key: fileKey,
+            url: `${config_1.R2_PUBLIC_URL}/${fileKey}`
+        };
+    }
+    async profilePic(file, userId) {
+        const extension = file.originalname.split(".").pop();
+        const fileKey = `${(0, node_crypto_1.randomUUID)()}-${file.originalname}.${extension}`;
+        const command = new client_s3_1.PutObjectCommand({
+            Bucket: config_1.R2_BUCKET_NAME,
+            Key: fileKey,
+            Body: file.buffer,
+            ContentType: file.mimetype
+        });
+        await cloudflare_config_1.r2.send(command);
+        await user_model_1.userModel.findByIdAndUpdate(userId, {
+            profilePicture: {
+                key: fileKey,
+                url: `${config_1.R2_PUBLIC_URL}/${fileKey}`
+            }
+        });
+        return {
+            key: fileKey,
+            url: `${config_1.R2_PUBLIC_URL}/${fileKey}`
+        };
+    }
 }
 exports.userServices = new UserService();
+// export const uploadFile = async (file : UploadFile)=>{
+//     const fileKey = `${randomUUID}-${file.originalname}`
+//     const command = new PutObjectCommand({
+//         Bucket : R2_BUCKET_NAME,
+//         Key : fileKey,
+//         Body : file.buffer,
+//         ContentType : file.mimetype
+//     })
+//     await r2.send(command)
+//     return {
+//         key : fileKey,
+//         url : `${R2_PUBLIC_URL}/${fileKey}`
+//     }
+// }
+// export const profilePic = async (file : UploadFile ,userId : string)=>{
+//     const extension = file.originalname.split(".").pop()
+//     const fileKey = `${randomUUID}-${file.originalname}.${extension}`
+//     const command = new PutObjectCommand({
+//         Bucket : R2_BUCKET_NAME,
+//         Key : fileKey,
+//         Body : file.buffer,
+//         ContentType : file.mimetype
+//     })
+//     await r2.send(command)
+//     await UserModel.findByIdAndUpdate(userId,{
+//         profilePicture : {
+//             key : fileKey,
+//             url : `${R2_PUBLIC_URL}/${fileKey}`
+//         }
+//     })
+//     return {
+//         key : fileKey,
+//         url : `${R2_PUBLIC_URL}/${fileKey}`
+//     }
+// }
+// const status = {
+//     pending : ["processing","canceled"],
+//     processing  :["delivery"],
+//     delivery : ["delivered"],
+//     delivered : [],
+//     canceled : []
+// }

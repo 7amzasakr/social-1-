@@ -5,6 +5,7 @@ import { BadRequestException } from "../utils/security/error.handel"
 import { Upload } from "@aws-sdk/lib-storage"
 import { createReadStream, rm } from "fs"
 import {resolve} from "path"
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 class S3Config {
     private S3Client : S3Client 
 
@@ -133,6 +134,34 @@ class S3Config {
         rm(rmPath,()=>{ })
 
         return result.Key
+    }
+
+    async createPresignedURL({
+        Bucket = BUCKET_NAME,
+        path = "public",
+        filename,
+        ContentType,
+        expiresIn = 30
+    }:{
+        Bucket ?: string,
+        path ?: string,
+        filename : string,
+        ContentType : string,
+        expiresIn ?: number
+    }){
+        const key = this.Key(path,filename)
+        const command = new PutObjectCommand({
+            Bucket : BUCKET_NAME,
+            Key : key,
+            ContentType
+        })
+        const url = await getSignedUrl(this.S3Client,command,{
+            expiresIn
+        })
+        return {
+            url,
+            key : command.input.Key
+        }
     }
 
 }

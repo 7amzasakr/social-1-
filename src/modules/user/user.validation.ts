@@ -1,5 +1,6 @@
 import z from "zod";
 import { GenderEnum } from "./user.types";
+import { isObjectId } from "../../utils/validation/validation.utils";
 
 
 
@@ -35,3 +36,12 @@ export const loginSchema = {
 }
 
 export type loginData = z.infer<typeof loginSchema.body>
+
+
+export const sendFriendRequestSchema = {
+    body :z.strictObject({
+        to : isObjectId()
+    })
+}
+
+export type sendFriendRequestSchema = z.infer<typeof sendFriendRequestSchema.body>

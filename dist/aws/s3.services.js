@@ -8,6 +8,7 @@ const error_handel_1 = require("../utils/security/error.handel");
 const lib_storage_1 = require("@aws-sdk/lib-storage");
 const fs_1 = require("fs");
 const path_1 = require("path");
+const s3_request_presigner_1 = require("@aws-sdk/s3-request-presigner");
 class S3Config {
     S3Client;
     constructor() {
@@ -78,6 +79,21 @@ class S3Config {
         const rmPath = (0, path_1.resolve)(file.path);
         (0, fs_1.rm)(rmPath, () => { });
         return result.Key;
+    }
+    async createPresignedURL({ Bucket = config_1.BUCKET_NAME, path = "public", filename, ContentType, expiresIn = 30 }) {
+        const key = this.Key(path, filename);
+        const command = new client_s3_1.PutObjectCommand({
+            Bucket: config_1.BUCKET_NAME,
+            Key: key,
+            ContentType
+        });
+        const url = await (0, s3_request_presigner_1.getSignedUrl)(this.S3Client, command, {
+            expiresIn
+        });
+        return {
+            url,
+            key: command.input.Key
+        };
     }
 }
 // export default new S3Config

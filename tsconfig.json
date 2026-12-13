@@ -7,18 +7,14 @@
 
     // Environment Settings
     // See also https://aka.ms/tsconfig/module
-    "module": "commonjs",
-    "target": "es2025",
-    //"types": [],
+    "module": "nodenext",
+    "target": "esnext",
+    "types": [],
     // For nodejs:
     // "lib": ["esnext"],
-    "types": ["node"],
-    "paths": {
-      "*":["./src/utils/types/*"]
-    },
+    // "types": ["node"],
     // and npm install -D @types/node
 
-    "esModuleInterop": true,
     // Other Outputs
     // "sourceMap": true,
     // "declaration": true,
@@ -29,27 +25,21 @@
     "exactOptionalPropertyTypes": true,
 
     // Style Options
-    "noImplicitReturns": true,
-    "noImplicitOverride": true,
-    "noUnusedLocals": true,
+    // "noImplicitReturns": true,
+    // "noImplicitOverride": true,
+    // "noUnusedLocals": true,
+    "noEmitOnError": true, 
     // "noUnusedParameters": true,
-    "noEmitOnError": true,
     // "noFallthroughCasesInSwitch": true,
     // "noPropertyAccessFromIndexSignature": true,
 
     // Recommended Options
     "strict": true,
-    //"noImplicitAny":false,
     "jsx": "react-jsx",
-    "verbatimModuleSyntax": false,
+    // "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "noUncheckedSideEffectImports": true,
     "moduleDetection": "force",
     "skipLibCheck": true,
-
-//////
-    //"allowImportingTsExtensions": true,
-    //"rewriteRelativeImportExtensions": true
-//////
   }
 }

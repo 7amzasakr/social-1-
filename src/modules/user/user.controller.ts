@@ -2,17 +2,27 @@ import { Router } from "express";
 import { userServices } from "./user.services";
 import { successRes } from "../../utils/success.res";
 import { auth } from "../../middlewares/auth.middlewares";
-import { StorageTypeEnum, uploadFile } from "../../utils/multer/uploadFile";
+import { StorageTypeEnum, upload, uploadFile, uploadImage } from "../../utils/multer/uploadFile";
 import { BadRequestException, NotFoundException } from "../../utils/security/error.handel";
+import { Types } from "mongoose";
+import { sendFriendRequestSchema } from "./user.validation";
+import { validation } from "../../middlewares/validation.middleware";
+
 
 const router = Router();
 export const routes = {
     base : "/users",
-    signup : "/signup",//POST
-    login : "/login", //POST
-    profile : "/me", //GET,
-    confirmEmail : "/confirm-email", //POST
-    profileImage : "/profile-image", //PATCH
+    signup : "/signup",                                             //POST
+    login : "/login",                                               //POST
+    profile : "/me",                                                //GET,
+    confirmEmail : "/confirm-email",                                //POST
+    resendOtp : "/resend-otp",                                      //POST
+    profileImage : "/profile-image",                                //PATCH
+    presigned : "/presigned",                                       //POST
+    sendFriendRequest : "/friend-request",                          //POST
+    listFriendRequest : "/friend-request",                          //GET
+    friendRequestRes : "/friend-request",                           //PATCH
+    
 }
  
 router.post(routes.signup,successRes(async(req,res)=>{
@@ -41,6 +51,14 @@ router.post(routes.login,successRes(
             data,
 
         }
+    }
+))
+
+router.post(routes.resendOtp,successRes(
+    async(req,res)=>{
+        const {email} = req.body
+        const {data} = await userServices.resendOtpService({email})
+        return {data}
     }
 ))
 
@@ -74,5 +92,78 @@ router.patch(routes.profileImage, auth, uploadFile({storageType:StorageTypeEnum.
     }
 ))
 
+// router.post(routes.presigned,auth,successRes(
+//     async (req , res)=>{
+//         const {data} = await userServices.presignerCreate(req.body.filename,req.body.contentType,req.user?._id as Types.ObjectId)
+//         return {
+//             data
+//         }
+//     }
+// ))
+
+router.route(routes.sendFriendRequest)
+    .post(auth,
+        validation(sendFriendRequestSchema),
+        successRes(async(req,res)=>{
+
+            const {data} = await userServices.sendFriendRequest(req.user?._id as Types.ObjectId,req.body.to)
+
+            return {
+                data
+            }
+        })
+    )
+    .get(auth,successRes(
+        async (req,res)=>{
+            const {data} = await userServices.listFriendRequest(req.user?._id as Types.ObjectId)
+
+            return {
+                data 
+            }
+        }
+    ))
+    .patch(auth,successRes(
+        async (req,res)=>{
+            const userId = req.user?._id as Types.ObjectId
+            const {friendReq,status}= req.body
+            const {data} = await userServices.friendRequestResponse(userId,friendReq,status)
+
+            return {
+                data 
+            }
+        
+        }
+    ))
+
+
+router.post("/upload",upload.single("file"),async(req ,res)=>{
+    if(!req.file ){
+        return res.status(400).json({
+            message : "please upload a file"
+        })
+    }
+
+    const result = await userServices.uploadFile(req.file)
+
+    return res.status(200).json({
+        message : "file upload successfully",
+        data : result
+    })
+
+})
+
+router.patch("/profile-picture",auth,uploadImage.single("image"),async(req,res)=>{
+    if(!req.file){
+        return res.status(400).json({
+            message : "please upload a file"
+        })
+    }
+    const result = await userServices.profilePic(req.file,req.user!.id)
+
+    return res.status(200).json({
+        message : "image uploaded successfully",
+        data : result 
+    })
+})
 
 export default router

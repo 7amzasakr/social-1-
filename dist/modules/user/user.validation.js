@@ -3,9 +3,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.loginSchema = exports.signupSchema = void 0;
+exports.sendFriendRequestSchema = exports.loginSchema = exports.signupSchema = void 0;
 const zod_1 = __importDefault(require("zod"));
 const user_types_1 = require("./user.types");
+const validation_utils_1 = require("../../utils/validation/validation.utils");
 exports.signupSchema = {
     body: zod_1.default.object({
         fullname: zod_1.default.string(),
@@ -30,5 +31,10 @@ exports.loginSchema = {
     body: zod_1.default.object({
         password: zod_1.default.string(),
         identifier: zod_1.default.string()
+    })
+};
+exports.sendFriendRequestSchema = {
+    body: zod_1.default.strictObject({
+        to: (0, validation_utils_1.isObjectId)()
     })
 };

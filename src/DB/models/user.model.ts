@@ -40,7 +40,8 @@ const userSchema = new Schema<IUser>({
     },
     age:Number,
     profileImage : {
-        type : String
+       key:{ type : String},
+       url: {type : String}
     },
     gender :{
         type : Number,

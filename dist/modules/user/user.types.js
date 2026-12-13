@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RoleEnum = exports.ProviderEnum = exports.GenderEnum = void 0;
+exports.FriendRequestEnum = exports.RoleEnum = exports.ProviderEnum = exports.GenderEnum = void 0;
 var GenderEnum;
 (function (GenderEnum) {
     GenderEnum[GenderEnum["male"] = 0] = "male";
@@ -16,3 +16,9 @@ var RoleEnum;
     RoleEnum[RoleEnum["user"] = 0] = "user";
     RoleEnum[RoleEnum["admin"] = 1] = "admin";
 })(RoleEnum || (exports.RoleEnum = RoleEnum = {}));
+var FriendRequestEnum;
+(function (FriendRequestEnum) {
+    FriendRequestEnum[FriendRequestEnum["pending"] = 0] = "pending";
+    FriendRequestEnum[FriendRequestEnum["accepted"] = 1] = "accepted";
+    FriendRequestEnum[FriendRequestEnum["rejected"] = 2] = "rejected";
+})(FriendRequestEnum || (exports.FriendRequestEnum = FriendRequestEnum = {}));

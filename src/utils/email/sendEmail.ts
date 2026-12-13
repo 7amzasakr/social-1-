@@ -11,11 +11,10 @@ export const sendEmail = async ({to, subject, html}:{to:string,subject:string,ht
     })
 
     return transporter.sendMail({
-        from: "saraha app <saraha@gmail.com>",
+        from: `Social App <${process.env.EMAIL_USER}>`,
         to,
         subject,
         html,
     })
 }
 
-//"saraha app <saraha@gmail.com>"

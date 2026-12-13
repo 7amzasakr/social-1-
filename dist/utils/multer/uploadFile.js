@@ -36,7 +36,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.uploadFile = exports.StorageTypeEnum = void 0;
+exports.uploadImage = exports.upload = exports.uploadFile = exports.StorageTypeEnum = void 0;
 const multer_1 = __importStar(require("multer"));
 const promises_1 = __importDefault(require("fs/promises"));
 var StorageTypeEnum;
@@ -77,3 +77,26 @@ const uploadFile = ({ dest = "/general", storageType = StorageTypeEnum.HARD }) =
     });
 };
 exports.uploadFile = uploadFile;
+exports.upload = (0, multer_1.default)({
+    storage: multer_1.default.memoryStorage(),
+    limits: {
+        fileSize: 5 * 1024 * 1024
+    }
+});
+exports.uploadImage = (0, multer_1.default)({
+    storage: multer_1.default.memoryStorage(),
+    limits: {
+        fileSize: 5 * 1024 * 1024
+    },
+    fileFilter: (req, file, cb) => {
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+        if (!allowedTypes.includes(file.mimetype)) {
+            return cb(new Error("only images are allowed"));
+        }
+        cb(null, true);
+    }
+});

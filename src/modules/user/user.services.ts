@@ -9,14 +9,22 @@ import {  BadRequestException,NotFoundException,UnAuthorizedException } from "..
 import { UserRepo } from "../../DB/repo/user.repo";
 import jwt from 'jsonwebtoken'
 import { compareHash } from "../../utils/security/hach";
-import { ProviderEnum } from "./user.types";
+import { FriendRequestEnum, ProviderEnum } from "./user.types";
 import { nanoid } from "nanoid";
-import { ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET } from "../../config/config";
+import { ACCESS_TOKEN_SECRET, R2_BUCKET_NAME, R2_PUBLIC_URL, REFRESH_TOKEN_SECRET } from "../../config/config";
 import type { loginData } from "./user.validation";
+import { Types } from "mongoose";
+// import { s3Config } from "../../aws/s3.services";
+import { FriendRequestRepo } from "../../DB/repo/friendRequest.repo";
+import { randomUUID } from "node:crypto";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { r2 } from "../../cloudflare/cloudflare.config";
+import { userModel } from "../../DB/models/user.model";
 
 class UserService{
     public name : string = "ahmed"
     private userRepo = new UserRepo()
+    private friendRequestRepo = new FriendRequestRepo()
     constructor(){ }
 
 
@@ -217,7 +225,257 @@ class UserService{
         }
     }
 
+    async resendOtpService({email}:{email: string}){
+        const user = await this.userRepo.findOne({email})
+        if(!user){
+            throw new NotFoundException("user not found")
+        }
+        if(user.confirmedAt){
+            throw new BadRequestException("email already confirmed")
+        }
+        
+        const resendKey = resendOtpKey(user._id)
+        const resendStatus = await redisClient.get(resendKey)
+
+        if(resendStatus === "1"){
+            const ttl = await redisClient.ttl(resendKey)
+            
+            throw new BadRequestException(
+                `please wait ${Math.max(ttl,0)} second before requesting another OTP`
+            )
+        }
+
+        const otp = random(6)
+
+        await redisClient.set(
+            confirmEmailKey(user._id),
+            await createHash(otp),
+            {
+                expiration : {
+                    type  :"EX",
+                    value : 5*60
+                }
+            }
+        )
+
+        await redisClient.set(resendKey,"1",{
+            expiration : {
+                type : "EX",
+                value :60
+            }
+        })
+
+        await redisClient.del(attemptsKey(user._id))
+
+        await sendEmail({
+            to : user.email,
+            subject : "confirm email",
+            html : emailTemplate({
+                otp,
+                subject : "confirm email"
+            })
+        })
+        return {
+            data : {
+                msg  :"OTP sent successfully"
+            }
+        }
+
+    }
+
+    // async presignerCreate(filename : string , contentType : string , userId : string|Types.ObjectId){
+    //     const {key, url}= await s3Config.createPresignedURL({
+    //         filename,
+    //         ContentType : contentType,
+    //         path : `presigned/${userId}/profileImage`
+    //     })
+    //     return {
+    //         data : {
+    //             key ,
+    //             url
+    //         }
+    //     }
+    // }
+
+    async sendFriendRequest(from : Types.ObjectId , to:Types.ObjectId){
+        const user = await this.userRepo.findOne({
+            _id : to
+        })
+        if(!user){
+            throw new NotFoundException("user not found")
+        }
+
+        const friendRequest = await this.friendRequestRepo.create({
+            from,
+            to,
+        })
+
+        return {
+            data:{
+                friendRequest
+            }
+        }
+    }
+
+    async listFriendRequest(userId : Types.ObjectId){
+        const friendRequests = await this.userRepo.find({
+            $or :[
+                {to:userId},
+                {from : userId}
+            ],
+            status : FriendRequestEnum.pending
+        },{
+            populate : [
+                {
+                    path :"from",
+                    match :{
+                        _id:{
+                            $ne:userId
+                        }
+                    }
+                },{
+                    path : "to",
+                    match : {
+                        _id : {$ne : userId}
+                    }
+                }
+            ]
+        })
+        return {
+            data : {
+                friendRequests
+            }
+        }
+    }
+
+    async friendRequestResponse(userId : Types.ObjectId , friendReq : Types.ObjectId ,status : FriendRequestEnum.accepted | FriendRequestEnum.rejected ){
+        const friendRequest = await this.friendRequestRepo.findOne({
+            _id : friendReq,
+            to : userId
+        })
+        if(!friendRequest){
+            throw new NotFoundException()
+        }
+        if(friendRequest.status != FriendRequestEnum.pending){
+            throw new BadRequestException("friend request not pending")
+        }
+            
+        friendRequest.status = status
+        await friendRequest.save()
+
+        return {
+            data : {
+                friendRequest
+            }
+        }
+    }
+
+    async uploadFile(file : UploadFile){
+        const fileKey = `${randomUUID()}-${file.originalname}`
+
+        const command = new PutObjectCommand({
+            Bucket : R2_BUCKET_NAME,
+            Key : fileKey,
+            Body : file.buffer,
+            ContentType : file.mimetype
+        })
+
+        return {
+            key : fileKey,
+            url : `${R2_PUBLIC_URL}/${fileKey}`
+        }
+
+    }
     
+    async profilePic( file : UploadFile ,userId : string){
+        const extension = file.originalname.split(".").pop()
+
+        const fileKey = `${randomUUID()}-${file.originalname}.${extension}`
+
+        const command = new PutObjectCommand({
+            Bucket : R2_BUCKET_NAME,
+            Key : fileKey,
+            Body : file.buffer,
+            ContentType : file.mimetype
+        })
+
+        await r2.send(command)
+
+        await userModel.findByIdAndUpdate(userId,{
+            profilePicture : {
+                key : fileKey,
+                url : `${R2_PUBLIC_URL}/${fileKey}`
+            }
+        })
+
+        return {
+            key : fileKey,
+            url : `${R2_PUBLIC_URL}/${fileKey}`
+        }
+    }
 }
 
 export const userServices = new UserService()
+
+interface UploadFile{
+    buffer : Buffer,
+    mimetype:string,
+    originalname:string
+}
+
+// export const uploadFile = async (file : UploadFile)=>{
+//     const fileKey = `${randomUUID}-${file.originalname}`
+
+//     const command = new PutObjectCommand({
+//         Bucket : R2_BUCKET_NAME,
+//         Key : fileKey,
+//         Body : file.buffer,
+//         ContentType : file.mimetype
+//     })
+
+//     await r2.send(command)
+
+//     return {
+//         key : fileKey,
+//         url : `${R2_PUBLIC_URL}/${fileKey}`
+//     }
+
+// }
+
+
+// export const profilePic = async (file : UploadFile ,userId : string)=>{
+//     const extension = file.originalname.split(".").pop()
+
+//     const fileKey = `${randomUUID}-${file.originalname}.${extension}`
+
+//     const command = new PutObjectCommand({
+//         Bucket : R2_BUCKET_NAME,
+//         Key : fileKey,
+//         Body : file.buffer,
+//         ContentType : file.mimetype
+//     })
+
+//     await r2.send(command)
+
+//     await UserModel.findByIdAndUpdate(userId,{
+//         profilePicture : {
+//             key : fileKey,
+//             url : `${R2_PUBLIC_URL}/${fileKey}`
+//         }
+//     })
+
+//     return {
+//         key : fileKey,
+//         url : `${R2_PUBLIC_URL}/${fileKey}`
+//     }
+
+// }
+
+
+// const status = {
+//     pending : ["processing","canceled"],
+//     processing  :["delivery"],
+//     delivery : ["delivered"],
+//     delivered : [],
+//     canceled : []
+// }

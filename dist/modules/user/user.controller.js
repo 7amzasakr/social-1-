@@ -7,6 +7,8 @@ const success_res_1 = require("../../utils/success.res");
 const auth_middlewares_1 = require("../../middlewares/auth.middlewares");
 const uploadFile_1 = require("../../utils/multer/uploadFile");
 const error_handel_1 = require("../../utils/security/error.handel");
+const user_validation_1 = require("./user.validation");
+const validation_middleware_1 = require("../../middlewares/validation.middleware");
 const router = (0, express_1.Router)();
 exports.routes = {
     base: "/users",
@@ -14,7 +16,12 @@ exports.routes = {
     login: "/login", //POST
     profile: "/me", //GET,
     confirmEmail: "/confirm-email", //POST
+    resendOtp: "/resend-otp", //POST
     profileImage: "/profile-image", //PATCH
+    presigned: "/presigned", //POST
+    sendFriendRequest: "/friend-request", //POST
+    listFriendRequest: "/friend-request", //GET
+    friendRequestRes: "/friend-request", //PATCH
 };
 router.post(exports.routes.signup, (0, success_res_1.successRes)(async (req, res) => {
     const { body } = req;
@@ -38,6 +45,11 @@ router.post(exports.routes.login, (0, success_res_1.successRes)(async (req, res)
         data,
     };
 }));
+router.post(exports.routes.resendOtp, (0, success_res_1.successRes)(async (req, res) => {
+    const { email } = req.body;
+    const { data } = await user_services_1.userServices.resendOtpService({ email });
+    return { data };
+}));
 router.get(exports.routes.profile, auth_middlewares_1.auth, (0, success_res_1.successRes)(async (req, res) => {
     const { user } = req;
     return {
@@ -59,4 +71,57 @@ router.patch(exports.routes.profileImage, auth_middlewares_1.auth, (0, uploadFil
         data: {}
     };
 }));
+// router.post(routes.presigned,auth,successRes(
+//     async (req , res)=>{
+//         const {data} = await userServices.presignerCreate(req.body.filename,req.body.contentType,req.user?._id as Types.ObjectId)
+//         return {
+//             data
+//         }
+//     }
+// ))
+router.route(exports.routes.sendFriendRequest)
+    .post(auth_middlewares_1.auth, (0, validation_middleware_1.validation)(user_validation_1.sendFriendRequestSchema), (0, success_res_1.successRes)(async (req, res) => {
+    const { data } = await user_services_1.userServices.sendFriendRequest(req.user?._id, req.body.to);
+    return {
+        data
+    };
+}))
+    .get(auth_middlewares_1.auth, (0, success_res_1.successRes)(async (req, res) => {
+    const { data } = await user_services_1.userServices.listFriendRequest(req.user?._id);
+    return {
+        data
+    };
+}))
+    .patch(auth_middlewares_1.auth, (0, success_res_1.successRes)(async (req, res) => {
+    const userId = req.user?._id;
+    const { friendReq, status } = req.body;
+    const { data } = await user_services_1.userServices.friendRequestResponse(userId, friendReq, status);
+    return {
+        data
+    };
+}));
+router.post("/upload", uploadFile_1.upload.single("file"), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({
+            message: "please upload a file"
+        });
+    }
+    const result = await user_services_1.userServices.uploadFile(req.file);
+    return res.status(200).json({
+        message: "file upload successfully",
+        data: result
+    });
+});
+router.patch("/profile-picture", auth_middlewares_1.auth, uploadFile_1.uploadImage.single("image"), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({
+            message: "please upload a file"
+        });
+    }
+    const result = await user_services_1.userServices.profilePic(req.file, req.user.id);
+    return res.status(200).json({
+        message: "image uploaded successfully",
+        data: result
+    });
+});
 exports.default = router;

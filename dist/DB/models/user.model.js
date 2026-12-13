@@ -42,7 +42,8 @@ const userSchema = new mongoose_1.Schema({
     },
     age: Number,
     profileImage: {
-        type: String
+        key: { type: String },
+        url: { type: String }
     },
     gender: {
         type: Number,
