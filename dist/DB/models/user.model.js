@@ -130,8 +130,12 @@ userSchema.pre(["findOne", "find", "findOneAndUpdate", "findOneAndDelete"], func
     //         $exists : false
     //     }
     // });
-    this.setQuery({});
-    console.log(query);
+    this.setQuery({
+        ...query,
+        deletedAt: {
+            $exists: false
+        }
+    });
 });
 // userSchema.post("findOne",function(){
 //     this.setQuery({

@@ -36,7 +36,19 @@ class UserService {
             ]
         });
         if (isExist) {
-            throw new error_handel_1.BadRequestException(`${isExist.email == data.email ? "eamil" : "username"} already exist`);
+            const sameEmail = isExist.email === data.email;
+            // account was created before but the OTP email never arrived (or was never used):
+            // send a fresh OTP instead of blocking the user with "already exist"
+            if (sameEmail && !isExist.confirmedAt) {
+                await this.sendConfirmationOtp(isExist);
+                return {
+                    data: {
+                        user: isExist,
+                        msg: "account already exists but is not confirmed, a new OTP was sent"
+                    }
+                };
+            }
+            throw new error_handel_1.BadRequestException(`${sameEmail ? "email" : "username"} already exist`);
         }
         const user = await this.userRepo.create({
             fullname: data.fullname,
@@ -48,9 +60,16 @@ class UserService {
             age: data.age,
             userName: data.userName,
         });
+        await this.sendConfirmationOtp(user);
+        return {
+            data: {
+                user
+            }
+        };
+    }
+    async sendConfirmationOtp(user) {
         const otp = (0, createOtp_1.random)(6);
-        const redisKey = (0, redis_services_1.confirmEmailKey)(user._id);
-        await redis_connection_1.redisClient.set(redisKey, await (0, hach_1.createHash)(otp), {
+        await redis_connection_1.redisClient.set((0, redis_services_1.confirmEmailKey)(user._id), await (0, hach_1.createHash)(otp), {
             expiration: {
                 type: "EX",
                 value: 5 * 60
@@ -62,17 +81,12 @@ class UserService {
                 value: 60
             }
         });
-        //await redisClient.incr(attemptsKey(user._id))
+        await redis_connection_1.redisClient.del((0, redis_services_1.attemptsKey)(user._id));
         await (0, sendEmail_1.sendEmail)({
-            to: data.email,
+            to: user.email,
             subject: "confirm email",
             html: (0, emailTemplate_1.emailTemplate)({ otp, subject: "confirm email" })
         });
-        return {
-            data: {
-                user
-            }
-        };
     }
     async loginService({ identifier, password }) {
         const user = await this.userRepo.findOne({
@@ -258,7 +272,7 @@ class UserService {
         };
     }
     async listFriendRequest(userId) {
-        const friendRequests = await this.userRepo.find({
+        const friendRequests = await this.friendRequestRepo.find({
             $or: [
                 { to: userId },
                 { from: userId }

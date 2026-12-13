@@ -136,11 +136,11 @@ userSchema.pre(["findOne","find","findOneAndUpdate","findOneAndDelete"],function
     // });
 
     this.setQuery({
-        
+        ...query,
+        deletedAt: {
+            $exists: false
+        }
     })
-
-    console.log(query);   
-    
 })
 
 

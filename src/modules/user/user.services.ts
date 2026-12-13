@@ -38,7 +38,22 @@ class UserService{
 
 
         if(isExist){
-            throw new BadRequestException(`${isExist.email == data.email?"eamil" : "username"} already exist`)
+            const sameEmail = isExist.email === data.email
+
+            // account was created before but the OTP email never arrived (or was never used):
+            // send a fresh OTP instead of blocking the user with "already exist"
+            if(sameEmail && !isExist.confirmedAt){
+                await this.sendConfirmationOtp(isExist)
+
+                return {
+                    data : {
+                        user : isExist,
+                        msg : "account already exists but is not confirmed, a new OTP was sent"
+                    }
+                }
+            }
+
+            throw new BadRequestException(`${sameEmail?"email" : "username"} already exist`)
         }
         const user = await this.userRepo.create({
             fullname: data.fullname,
@@ -51,9 +66,19 @@ class UserService{
             userName: data.userName,        
         })
 
+        await this.sendConfirmationOtp(user)
+
+        return {
+            data : {
+                user
+            }
+        }
+    }
+
+    private async sendConfirmationOtp(user : { _id : Types.ObjectId, email : string }){
         const otp = random(6)
-        const redisKey = confirmEmailKey(user._id)
-        await redisClient.set(redisKey,await createHash(otp),{
+
+        await redisClient.set(confirmEmailKey(user._id),await createHash(otp),{
             expiration : {
                 type : "EX",
                 value : 5 * 60
@@ -66,19 +91,14 @@ class UserService{
                 value : 60
             }
         })
-        //await redisClient.incr(attemptsKey(user._id))
-        
+
+        await redisClient.del(attemptsKey(user._id))
+
         await sendEmail({
-            to: data.email,
+            to: user.email,
             subject:"confirm email",
             html : emailTemplate({otp,subject:"confirm email"})
         })
-        
-        return {
-            data : {
-                user
-            }
-        }
     }
 
     async loginService ({identifier,password}:loginData){
@@ -318,7 +338,7 @@ class UserService{
     }
 
     async listFriendRequest(userId : Types.ObjectId){
-        const friendRequests = await this.userRepo.find({
+        const friendRequests = await this.friendRequestRepo.find({
             $or :[
                 {to:userId},
                 {from : userId}
