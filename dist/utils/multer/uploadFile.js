@@ -36,7 +36,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.uploadImage = exports.upload = exports.uploadFile = exports.StorageTypeEnum = void 0;
+exports.uploadImage = exports.upload = exports.uploadFile = exports.imageMimeTypes = exports.MAX_FILE_SIZE = exports.StorageTypeEnum = void 0;
 const multer_1 = __importStar(require("multer"));
 const promises_1 = __importDefault(require("fs/promises"));
 var StorageTypeEnum;
@@ -44,11 +44,27 @@ var StorageTypeEnum;
     StorageTypeEnum[StorageTypeEnum["HARD"] = 0] = "HARD";
     StorageTypeEnum[StorageTypeEnum["MEMORY"] = 1] = "MEMORY";
 })(StorageTypeEnum || (exports.StorageTypeEnum = StorageTypeEnum = {}));
-const uploadFile = ({ dest = "/general", storageType = StorageTypeEnum.HARD }) => {
+exports.MAX_FILE_SIZE = 5 * 1024 * 1024;
+// the real mime type is detected from the file bytes in fileCheck(),
+// this list is what fileCheck() accepts
+exports.imageMimeTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/gif',
+    'image/svg+xml',
+    'image/webp',
+    'image/avif',
+    'image/bmp',
+    'image/tiff',
+    'image/x-icon',
+    'image/heic',
+    'image/heif',
+    'image/apng'
+];
+const uploadFile = ({ dest = "general", storageType = StorageTypeEnum.HARD }) => {
     let storage;
     if (storageType == StorageTypeEnum.HARD) {
         storage = (0, multer_1.diskStorage)({
-            //destination : "./uploads/"+dest,
             destination: async (req, file, cb) => {
                 const userId = req.user?._id || "";
                 const folderName = `./uploads/${dest}/${userId}`;
@@ -73,30 +89,24 @@ const uploadFile = ({ dest = "/general", storageType = StorageTypeEnum.HARD }) =
         storage = (0, multer_1.memoryStorage)();
     }
     return (0, multer_1.default)({
-        storage
+        storage,
+        limits: {
+            fileSize: exports.MAX_FILE_SIZE
+        }
     });
 };
 exports.uploadFile = uploadFile;
 exports.upload = (0, multer_1.default)({
     storage: multer_1.default.memoryStorage(),
     limits: {
-        fileSize: 5 * 1024 * 1024
+        fileSize: exports.MAX_FILE_SIZE
     }
 });
+// validation is done by fileCheck() after multer,
+// because file.mimetype sent by the client can be faked
 exports.uploadImage = (0, multer_1.default)({
     storage: multer_1.default.memoryStorage(),
     limits: {
-        fileSize: 5 * 1024 * 1024
-    },
-    fileFilter: (req, file, cb) => {
-        const allowedTypes = [
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ];
-        if (!allowedTypes.includes(file.mimetype)) {
-            return cb(new Error("only images are allowed"));
-        }
-        cb(null, true);
+        fileSize: exports.MAX_FILE_SIZE
     }
 });

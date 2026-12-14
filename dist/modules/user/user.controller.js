@@ -9,6 +9,7 @@ const uploadFile_1 = require("../../utils/multer/uploadFile");
 const error_class_1 = require("../../utils/errorHandiling/error.class");
 const user_validation_1 = require("./user.validation");
 const validation_middleware_1 = require("../../middlewares/validation.middleware");
+const fileCheck_1 = require("../../utils/multer/fileCheck");
 const router = (0, express_1.Router)();
 exports.routes = {
     base: "/users",
@@ -57,7 +58,7 @@ router.get(exports.routes.profile, auth_middlewares_1.auth, (0, success_res_1.su
         data: user
     };
 }));
-router.patch(exports.routes.profileImage, auth_middlewares_1.auth, uploadFile_1.uploadImage.single("image"), (0, success_res_1.successRes)(async (req) => {
+router.patch(exports.routes.profileImage, auth_middlewares_1.auth, uploadFile_1.uploadImage.single("image"), (0, fileCheck_1.fileCheck)(), (0, success_res_1.successRes)(async (req) => {
     if (!req.file) {
         throw new error_class_1.BadRequestException("image is required");
     }
@@ -105,18 +106,6 @@ router.post("/upload", uploadFile_1.upload.single("file"), async (req, res) => {
     const result = await user_services_1.userServices.uploadFile(req.file);
     return res.status(200).json({
         message: "file upload successfully",
-        data: result
-    });
-});
-router.patch("/profile-picture", auth_middlewares_1.auth, uploadFile_1.uploadImage.single("image"), async (req, res) => {
-    if (!req.file) {
-        return res.status(400).json({
-            message: "please upload a file"
-        });
-    }
-    const result = await user_services_1.userServices.profileImage(req.file, req.user.id);
-    return res.status(200).json({
-        message: "image uploaded successfully",
         data: result
     });
 });

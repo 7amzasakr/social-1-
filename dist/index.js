@@ -46,6 +46,8 @@ const user_model_1 = require("./DB/models/user.model");
 // import { promisify } from "node:util"
 // import { pipeline } from "node:stream"
 const morgan_1 = __importDefault(require("morgan"));
+const graphql_1 = require("graphql");
+const express_2 = require("graphql-http/lib/use/express");
 // const createWritePipe = promisify(pipeline)
 const app = (0, express_1.default)();
 app.use(express_1.default.json());
@@ -72,6 +74,39 @@ app.get("/hooks", async (req, res) => {
 app.use(user_controller_1.routes.base, user_controller_1.default);
 app.use(post_controller_1.routes.base, post_controller_1.default);
 // app.use("/uploads",express.static("./uploads"))
+const schema = new graphql_1.GraphQLSchema({
+    query: new graphql_1.GraphQLObjectType({
+        name: "Query",
+        fields: {
+            hello: {
+                type: graphql_1.GraphQLString,
+                resolve: () => {
+                    return "hello";
+                }
+            },
+            name: {
+                type: graphql_1.GraphQLInt,
+                resolve: () => {
+                    return 10;
+                }
+            }
+        }
+    }),
+    mutation: new graphql_1.GraphQLObjectType({
+        name: "Mutation",
+        fields: {
+            login: {
+                type: graphql_1.GraphQLString,
+                resolve: () => {
+                    return "hello from mutation";
+                }
+            }
+        }
+    })
+});
+app.all("/graphQl", (0, express_2.createHandler)({
+    schema
+}));
 //_____________________________________AWS___________________________________
 // app.get("/uploads/*keys",async(req,res)=>{
 //     const path = req.params.keys.join("/")

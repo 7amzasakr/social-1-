@@ -6,12 +6,30 @@ export enum StorageTypeEnum {
     MEMORY
 }
 
-export const uploadFile = ({dest = "/general",storageType = StorageTypeEnum.HARD}:{dest ?: string,storageType ?: StorageTypeEnum})=>{
+export const MAX_FILE_SIZE = 5 * 1024 * 1024
+
+// the real mime type is detected from the file bytes in fileCheck(),
+// this list is what fileCheck() accepts
+export const imageMimeTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/gif',
+    'image/svg+xml',
+    'image/webp',
+    'image/avif',
+    'image/bmp',
+    'image/tiff',
+    'image/x-icon',
+    'image/heic',
+    'image/heif',
+    'image/apng'
+];   
+
+export const uploadFile = ({dest = "general",storageType = StorageTypeEnum.HARD}:{dest ?: string,storageType ?: StorageTypeEnum})=>{
 
     let storage 
     if(storageType == StorageTypeEnum.HARD){
      storage = diskStorage({
-        //destination : "./uploads/"+dest,
             destination:async(req,file,cb)=>{
                 const userId = req.user?._id || ""
                 const folderName = `./uploads/${dest}/${userId}`
@@ -34,18 +52,13 @@ export const uploadFile = ({dest = "/general",storageType = StorageTypeEnum.HARD
         storage = memoryStorage()
     }
 
-
-
-
-
-
-
-
     return multer({
-        storage
+        storage,
+        limits : {
+            fileSize : MAX_FILE_SIZE
+        }
     })
 }
-
 
 
 
@@ -53,26 +66,15 @@ export const uploadFile = ({dest = "/general",storageType = StorageTypeEnum.HARD
 export const upload = multer({
     storage : multer.memoryStorage(),
     limits : {
-        fileSize : 5 * 1024 * 1024
+        fileSize : MAX_FILE_SIZE
     }
 })
 
+// validation is done by fileCheck() after multer,
+// because file.mimetype sent by the client can be faked
 export const uploadImage = multer({
     storage : multer.memoryStorage(),
     limits : {
-        fileSize : 5 *1024 * 1024
-    },
-    fileFilter:(req,file,cb)=>{
-        const allowedTypes = [
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ]
-
-        if(!allowedTypes.includes(file.mimetype)){
-            return cb(new Error("only images are allowed"))
-        }
-        cb(null, true)
+        fileSize : MAX_FILE_SIZE
     }
-
 })

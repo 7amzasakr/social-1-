@@ -8,6 +8,7 @@ import { Types } from "mongoose";
 import { sendFriendRequestSchema } from "./user.validation";
 import { validation } from "../../middlewares/validation.middleware";
 import { HUser } from "./user.types";
+import { fileCheck } from "../../utils/multer/fileCheck";
 
 
 const router = Router();
@@ -74,6 +75,7 @@ router.patch(
     routes.profileImage,
     auth,
     uploadImage.single("image"),
+    fileCheck(),
     successRes(async (req) => {
         if (!req.file) {
             throw new BadRequestException("image is required")
@@ -146,20 +148,6 @@ router.post("/upload",upload.single("file"),async(req ,res)=>{
         data : result
     })
 
-})
-
-router.patch("/profile-picture",auth,uploadImage.single("image"),async(req,res)=>{
-    if(!req.file){
-        return res.status(400).json({
-            message : "please upload a file"
-        })
-    }
-    const result = await userServices.profileImage(req.file,req.user!.id)
-
-    return res.status(200).json({
-        message : "image uploaded successfully",
-        data : result 
-    })
 })
 
 router.delete(routes.deleteProfileImage,auth,successRes(
