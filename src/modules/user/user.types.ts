@@ -28,7 +28,7 @@ export interface IUser {
     userName ?: string 
     confirmedAt : Date
     blockedAt : Date
-    profileImage ?: string
+    profileImage?: { key?: string; url?: string }
     fullname : string
     deletedAt : Date
 }

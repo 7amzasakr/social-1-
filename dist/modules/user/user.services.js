@@ -10,7 +10,6 @@ const hach_1 = require("../../utils/security/hach");
 const redis_services_1 = require("../../utils/redis.services");
 const redis_connection_1 = require("../../DB/redis.connection");
 const createOtp_1 = require("../../utils/email/createOtp");
-const error_handel_1 = require("../../utils/security/error.handel");
 const user_repo_1 = require("../../DB/repo/user.repo");
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const hach_2 = require("../../utils/security/hach");
@@ -19,10 +18,9 @@ const nanoid_1 = require("nanoid");
 const config_1 = require("../../config/config");
 // import { s3Config } from "../../aws/s3.services";
 const friendRequest_repo_1 = require("../../DB/repo/friendRequest.repo");
-const node_crypto_1 = require("node:crypto");
-const client_s3_1 = require("@aws-sdk/client-s3");
-const cloudflare_config_1 = require("../../cloudflare/cloudflare.config");
+const r2_services_1 = require("../../cloudflare/r2.services");
 const user_model_1 = require("../../DB/models/user.model");
+const error_class_1 = require("../../utils/errorHandiling/error.class");
 class UserService {
     name = "ahmed";
     userRepo = new user_repo_1.UserRepo();
@@ -48,7 +46,7 @@ class UserService {
                     }
                 };
             }
-            throw new error_handel_1.BadRequestException(`${sameEmail ? "email" : "username"} already exist`);
+            throw new error_class_1.BadRequestException(`${sameEmail ? "email" : "username"} already exist`);
         }
         const user = await this.userRepo.create({
             fullname: data.fullname,
@@ -96,23 +94,23 @@ class UserService {
             ]
         });
         if (!user) {
-            throw new error_handel_1.BadRequestException("invalid credentials");
+            throw new error_class_1.BadRequestException("invalid credentials");
         }
         if (user.provider !== user_types_1.ProviderEnum.system || !user.password) {
-            throw new error_handel_1.BadRequestException("use your provider");
+            throw new error_class_1.BadRequestException("use your provider");
         }
         if (!user.confirmedAt) {
-            throw new error_handel_1.BadRequestException("confirm email first");
+            throw new error_class_1.BadRequestException("confirm email first");
         }
         if (user.blockedAt) {
-            throw new error_handel_1.UnAuthorizedException("account is blocked");
+            throw new error_class_1.UnAuthorizedException("account is blocked");
         }
         const blockKey = (0, redis_services_1.loginBlockKey)(user._id);
         const attemptsKeyRedis = (0, redis_services_1.loginAttemptsKey)(user._id);
         const isBlocked = await redis_connection_1.redisClient.get(blockKey);
         if (isBlocked) {
             const ttl = await redis_connection_1.redisClient.ttl(blockKey);
-            throw new error_handel_1.UnAuthorizedException(`too many failed attempts, try again after ${Math.max(ttl, 0)} seconds`);
+            throw new error_class_1.UnAuthorizedException(`too many failed attempts, try again after ${Math.max(ttl, 0)} seconds`);
         }
         const isPasswordMatch = await (0, hach_2.compareHash)(password, user.password);
         if (!isPasswordMatch) {
@@ -129,9 +127,9 @@ class UserService {
                     }
                 });
                 await redis_connection_1.redisClient.del(attemptsKeyRedis);
-                throw new error_handel_1.UnAuthorizedException("too many failed attempts, try again after 5 minutes");
+                throw new error_class_1.UnAuthorizedException("too many failed attempts, try again after 5 minutes");
             }
-            throw new error_handel_1.BadRequestException("invalid credentials");
+            throw new error_class_1.BadRequestException("invalid credentials");
         }
         await redis_connection_1.redisClient.del(attemptsKeyRedis);
         const jwtid = (0, nanoid_1.nanoid)();
@@ -165,15 +163,15 @@ class UserService {
     async confirmDataService({ email, otp }) {
         const user = await this.userRepo.findOne({ email });
         if (!user) {
-            throw new error_handel_1.NotFoundException("user not found");
+            throw new error_class_1.NotFoundException("user not found");
         }
         if (user.confirmedAt) {
-            throw new error_handel_1.BadRequestException("email already confirmed");
+            throw new error_class_1.BadRequestException("email already confirmed");
         }
         const redisKey = (0, redis_services_1.confirmEmailKey)(user._id);
         const storedOtp = await redis_connection_1.redisClient.get(redisKey);
         if (!storedOtp) {
-            throw new error_handel_1.BadRequestException("OTP expired or not found, request a new one");
+            throw new error_class_1.BadRequestException("OTP expired or not found, request a new one");
         }
         const isOtpValid = await (0, hach_2.compareHash)(otp, storedOtp);
         if (!isOtpValid) {
@@ -184,9 +182,9 @@ class UserService {
             if (attempts >= 5) {
                 await redis_connection_1.redisClient.del(redisKey);
                 await redis_connection_1.redisClient.del((0, redis_services_1.attemptsKey)(user._id));
-                throw new error_handel_1.BadRequestException("too many invalid OTP attempts, request a new one");
+                throw new error_class_1.BadRequestException("too many invalid OTP attempts, request a new one");
             }
-            throw new error_handel_1.BadRequestException("invalid OTP");
+            throw new error_class_1.BadRequestException("invalid OTP");
         }
         user.confirmedAt = new Date();
         await user.save();
@@ -202,16 +200,16 @@ class UserService {
     async resendOtpService({ email }) {
         const user = await this.userRepo.findOne({ email });
         if (!user) {
-            throw new error_handel_1.NotFoundException("user not found");
+            throw new error_class_1.NotFoundException("user not found");
         }
         if (user.confirmedAt) {
-            throw new error_handel_1.BadRequestException("email already confirmed");
+            throw new error_class_1.BadRequestException("email already confirmed");
         }
         const resendKey = (0, redis_services_1.resendOtpKey)(user._id);
         const resendStatus = await redis_connection_1.redisClient.get(resendKey);
         if (resendStatus === "1") {
             const ttl = await redis_connection_1.redisClient.ttl(resendKey);
-            throw new error_handel_1.BadRequestException(`please wait ${Math.max(ttl, 0)} second before requesting another OTP`);
+            throw new error_class_1.BadRequestException(`please wait ${Math.max(ttl, 0)} second before requesting another OTP`);
         }
         const otp = (0, createOtp_1.random)(6);
         await redis_connection_1.redisClient.set((0, redis_services_1.confirmEmailKey)(user._id), await (0, hach_1.createHash)(otp), {
@@ -259,7 +257,7 @@ class UserService {
             _id: to
         });
         if (!user) {
-            throw new error_handel_1.NotFoundException("user not found");
+            throw new error_class_1.NotFoundException("user not found");
         }
         const friendRequest = await this.friendRequestRepo.create({
             from,
@@ -307,10 +305,10 @@ class UserService {
             to: userId
         });
         if (!friendRequest) {
-            throw new error_handel_1.NotFoundException();
+            throw new error_class_1.NotFoundException();
         }
         if (friendRequest.status != user_types_1.FriendRequestEnum.pending) {
-            throw new error_handel_1.BadRequestException("friend request not pending");
+            throw new error_class_1.BadRequestException("friend request not pending");
         }
         friendRequest.status = status;
         await friendRequest.save();
@@ -321,37 +319,45 @@ class UserService {
         };
     }
     async uploadFile(file) {
-        const fileKey = `${(0, node_crypto_1.randomUUID)()}-${file.originalname}`;
-        const command = new client_s3_1.PutObjectCommand({
-            Bucket: config_1.R2_BUCKET_NAME,
-            Key: fileKey,
-            Body: file.buffer,
-            ContentType: file.mimetype
+        const key = await r2_services_1.r2Service.uploadFile({
+            path: "uploads",
+            file
         });
         return {
-            key: fileKey,
-            url: `${config_1.R2_PUBLIC_URL}/${fileKey}`
+            key,
+            url: r2_services_1.r2Service.url(key)
         };
     }
-    async profilePic(file, userId) {
-        const extension = file.originalname.split(".").pop();
-        const fileKey = `${(0, node_crypto_1.randomUUID)()}-${file.originalname}.${extension}`;
-        const command = new client_s3_1.PutObjectCommand({
-            Bucket: config_1.R2_BUCKET_NAME,
-            Key: fileKey,
-            Body: file.buffer,
-            ContentType: file.mimetype
+    async profileImage(file, userId) {
+        const key = await r2_services_1.r2Service.uploadFile({
+            path: `users/${userId}/profile`,
+            file
         });
-        await cloudflare_config_1.r2.send(command);
+        const url = r2_services_1.r2Service.url(key);
         await user_model_1.userModel.findByIdAndUpdate(userId, {
-            profilePicture: {
-                key: fileKey,
-                url: `${config_1.R2_PUBLIC_URL}/${fileKey}`
+            $set: {
+                profileImage: {
+                    key,
+                    url
+                }
             }
         });
         return {
-            key: fileKey,
-            url: `${config_1.R2_PUBLIC_URL}/${fileKey}`
+            key,
+            url
+        };
+    }
+    async deleteProfileImage(userId) {
+        const user = await this.userRepo.findOne({ _id: userId });
+        if (!user)
+            throw new error_class_1.NotFoundException("user not found");
+        if (!user.profileImage?.key)
+            throw new error_class_1.NotFoundException("profile image not found");
+        await r2_services_1.r2Service.deleteFiles({ keys: [user.profileImage.key] });
+        user.set("profileImage", undefined);
+        await user.save();
+        return {
+            data: { msg: "profile image deleted" }
         };
     }
 }

@@ -8,6 +8,6 @@ exports.r2 = new client_s3_1.S3Client({
     endpoint: config_1.R2_ENDPOINT,
     credentials: {
         accessKeyId: config_1.R2_ACCESS_KEY_ID,
-        secretAccessKey: config_1.R2_ACCESS_KEY_ID
+        secretAccessKey: config_1.R2_SECRET_ACCESS_KEY
     }
 });

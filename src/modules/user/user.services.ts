@@ -5,21 +5,20 @@ import { createHash } from "../../utils/security/hach";
 import {  resendOtpKey , confirmEmailKey,userSessionJwtIdKey,loginAttemptsKey,loginBlockKey, attemptsKey } from "../../utils/redis.services";
 import { redisClient } from "../../DB/redis.connection";
 import { random } from "../../utils/email/createOtp";
-import {  BadRequestException,NotFoundException,UnAuthorizedException } from "../../utils/security/error.handel";
 import { UserRepo } from "../../DB/repo/user.repo";
 import jwt from 'jsonwebtoken'
 import { compareHash } from "../../utils/security/hach";
 import { FriendRequestEnum, ProviderEnum } from "./user.types";
 import { nanoid } from "nanoid";
-import { ACCESS_TOKEN_SECRET, R2_BUCKET_NAME, R2_PUBLIC_URL, REFRESH_TOKEN_SECRET } from "../../config/config";
+import { ACCESS_TOKEN_SECRET, R2_BUCKET_NAME, REFRESH_TOKEN_SECRET } from "../../config/config";
 import type { loginData } from "./user.validation";
 import { Types } from "mongoose";
 // import { s3Config } from "../../aws/s3.services";
 import { FriendRequestRepo } from "../../DB/repo/friendRequest.repo";
-import { randomUUID } from "node:crypto";
-import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { r2 } from "../../cloudflare/cloudflare.config";
+import { r2Service } from "../../cloudflare/r2.services";
 import { userModel } from "../../DB/models/user.model";
+import { BadRequestException, NotFoundException, UnAuthorizedException } from "../../utils/errorHandiling/error.class";
+import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 
 class UserService{
     public name : string = "ahmed"
@@ -391,46 +390,54 @@ class UserService{
     }
 
     async uploadFile(file : UploadFile){
-        const fileKey = `${randomUUID()}-${file.originalname}`
-
-        const command = new PutObjectCommand({
-            Bucket : R2_BUCKET_NAME,
-            Key : fileKey,
-            Body : file.buffer,
-            ContentType : file.mimetype
+        const key = await r2Service.uploadFile({
+            path : "uploads",
+            file
         })
 
         return {
-            key : fileKey,
-            url : `${R2_PUBLIC_URL}/${fileKey}`
+            key,
+            url : r2Service.url(key)
         }
 
     }
     
-    async profilePic( file : UploadFile ,userId : string){
-        const extension = file.originalname.split(".").pop()
-
-        const fileKey = `${randomUUID()}-${file.originalname}.${extension}`
-
-        const command = new PutObjectCommand({
-            Bucket : R2_BUCKET_NAME,
-            Key : fileKey,
-            Body : file.buffer,
-            ContentType : file.mimetype
+    async profileImage( file : UploadFile ,userId : string){
+        const key = await r2Service.uploadFile({
+            path : `users/${userId}/profile`,
+            file
         })
 
-        await r2.send(command)
+        const url = r2Service.url(key)
 
         await userModel.findByIdAndUpdate(userId,{
-            profilePicture : {
-                key : fileKey,
-                url : `${R2_PUBLIC_URL}/${fileKey}`
+            $set : {
+                profileImage : {
+                    key,
+                    url
+                }
             }
-        })
+        } as never)
 
         return {
-            key : fileKey,
-            url : `${R2_PUBLIC_URL}/${fileKey}`
+            key,
+            url
+        }
+    }
+
+   async deleteProfileImage(userId: Types.ObjectId) {
+        const user = await this.userRepo.findOne({ _id: userId })
+
+        if (!user) throw new NotFoundException("user not found")
+        if (!user.profileImage?.key) throw new NotFoundException("profile image not found")
+
+        await r2Service.deleteFiles({ keys: [user.profileImage.key] })
+
+        user.set("profileImage", undefined)
+        await user.save()
+
+        return {
+            data: { msg: "profile image deleted" }
         }
     }
 }

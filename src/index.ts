@@ -1,13 +1,14 @@
 import express, { type NextFunction, type Request, type Response } from "express"
 import userRouter,{routes as userRoutes} from "./modules/user/user.controller"
+import postRouter,{routes as postRoutes} from "./modules/post/post.controller"
 import { PORT } from "./config/config"
 import { DBConnection } from "./DB/mongo.connection"
 import { userModel } from "./DB/models/user.model"
-import type { IError } from "./utils/security/error.handel"
 // // import s3Services from "./aws/s3.services"
 // import { promisify } from "node:util"
 // import { pipeline } from "node:stream"
 import morgan from "morgan"
+import { IError } from "./utils/errorHandiling/error.tyoes"
 
 // const createWritePipe = promisify(pipeline)
 
@@ -44,6 +45,7 @@ app.get("/hooks",async(req,res)=>{
 })
 
 app.use(userRoutes.base,userRouter)
+app.use(postRoutes.base,postRouter)
 // app.use("/uploads",express.static("./uploads"))
 
 

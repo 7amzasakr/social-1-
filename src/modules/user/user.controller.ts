@@ -3,10 +3,11 @@ import { userServices } from "./user.services";
 import { successRes } from "../../utils/success.res";
 import { auth } from "../../middlewares/auth.middlewares";
 import { StorageTypeEnum, upload, uploadFile, uploadImage } from "../../utils/multer/uploadFile";
-import { BadRequestException, NotFoundException } from "../../utils/security/error.handel";
+import { BadRequestException, NotFoundException } from "../../utils/errorHandiling/error.class";
 import { Types } from "mongoose";
 import { sendFriendRequestSchema } from "./user.validation";
 import { validation } from "../../middlewares/validation.middleware";
+import { HUser } from "./user.types";
 
 
 const router = Router();
@@ -22,7 +23,7 @@ export const routes = {
     sendFriendRequest : "/friend-request",                          //POST
     listFriendRequest : "/friend-request",                          //GET
     friendRequestRes : "/friend-request",                           //PATCH
-    
+    deleteProfileImage : "/delete-profile-image"                    //DELETE
 }
  
 router.post(routes.signup,successRes(async(req,res)=>{
@@ -69,28 +70,23 @@ router.get(routes.profile,auth,successRes(async(req ,res)=>{
     }
 }))
 
-router.patch(routes.profileImage, auth, uploadFile({storageType:StorageTypeEnum.MEMORY}).single("image"),successRes(
-    async(req ,res)=>{
-        if(!req.file){
+router.patch(
+    routes.profileImage,
+    auth,
+    uploadImage.single("image"),
+    successRes(async (req) => {
+        if (!req.file) {
             throw new BadRequestException("image is required")
         }
-        const filePath = req.file.path 
-
-        if(!req.user){
+        if (!req.user) {
             throw new NotFoundException("user not found")
         }
-        req.user.profileImage = filePath;
-        await req.user.save()
 
-        //const {data} = await userServices.updateProfileImageService(req.user as HUser,req.file.path)
+        const data = await userServices.profileImage(req.file, req.user._id.toString())
 
-        return {
-            data: {
-                
-            }
-        }
-    }
-))
+        return { data }
+    })
+)
 
 // router.post(routes.presigned,auth,successRes(
 //     async (req , res)=>{
@@ -158,12 +154,21 @@ router.patch("/profile-picture",auth,uploadImage.single("image"),async(req,res)=
             message : "please upload a file"
         })
     }
-    const result = await userServices.profilePic(req.file,req.user!.id)
+    const result = await userServices.profileImage(req.file,req.user!.id)
 
     return res.status(200).json({
         message : "image uploaded successfully",
         data : result 
     })
 })
+
+router.delete(routes.deleteProfileImage,auth,successRes(
+    async (req,res)=>{
+        const {data} =await userServices.deleteProfileImage(req.user!._id)
+        return {
+            data
+        }
+    }
+))
 
 export default router

@@ -1,7 +1,7 @@
 import { GetObjectCommand, ObjectCannedACL, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
 import {REGION ,ACCESS_KEY_ID,SECRET_ACCESS_KEY,BUCKET_NAME ,APPLICATION_NAME}from "../config/config"
 import { nanoid } from "nanoid"
-import { BadRequestException } from "../utils/security/error.handel"
+import { BadRequestException } from "../utils/errorHandiling/error.class"
 import { Upload } from "@aws-sdk/lib-storage"
 import { createReadStream, rm } from "fs"
 import {resolve} from "path"

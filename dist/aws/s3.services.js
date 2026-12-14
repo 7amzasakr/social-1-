@@ -4,7 +4,7 @@ exports.s3Config = void 0;
 const client_s3_1 = require("@aws-sdk/client-s3");
 const config_1 = require("../config/config");
 const nanoid_1 = require("nanoid");
-const error_handel_1 = require("../utils/security/error.handel");
+const error_class_1 = require("../utils/errorHandiling/error.class");
 const lib_storage_1 = require("@aws-sdk/lib-storage");
 const fs_1 = require("fs");
 const path_1 = require("path");
@@ -33,7 +33,7 @@ class S3Config {
         });
         await this.S3Client.send(command);
         if (!command.input.Key) {
-            throw new error_handel_1.BadRequestException("file interrupted");
+            throw new error_class_1.BadRequestException("file interrupted");
         }
         return command.input.Key;
     }
@@ -74,7 +74,7 @@ class S3Config {
         });
         const result = await upload.done();
         if (!result.Key) {
-            throw new error_handel_1.BadRequestException("file inerrupted");
+            throw new error_class_1.BadRequestException("file inerrupted");
         }
         const rmPath = (0, path_1.resolve)(file.path);
         (0, fs_1.rm)(rmPath, () => { });

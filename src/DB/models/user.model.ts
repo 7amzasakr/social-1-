@@ -157,4 +157,4 @@ userSchema.pre(["findOne","find","findOneAndUpdate","findOneAndDelete"],function
 
 
 
-export const userModel = model("User",userSchema)
+export const userModel = model<IUser>("User",userSchema)

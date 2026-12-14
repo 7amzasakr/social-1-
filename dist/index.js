@@ -38,6 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 const user_controller_1 = __importStar(require("./modules/user/user.controller"));
+const post_controller_1 = __importStar(require("./modules/post/post.controller"));
 const config_1 = require("./config/config");
 const mongo_connection_1 = require("./DB/mongo.connection");
 const user_model_1 = require("./DB/models/user.model");
@@ -69,6 +70,7 @@ app.get("/hooks", async (req, res) => {
     // res.json({data})
 });
 app.use(user_controller_1.routes.base, user_controller_1.default);
+app.use(post_controller_1.routes.base, post_controller_1.default);
 // app.use("/uploads",express.static("./uploads"))
 //_____________________________________AWS___________________________________
 // app.get("/uploads/*keys",async(req,res)=>{

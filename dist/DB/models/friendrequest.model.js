@@ -41,7 +41,7 @@ exports.friendRequestModel = void 0;
 // export const friendRequestModel = model<IFriendRequest>("friendRequest",schema)
 const mongoose_1 = require("mongoose");
 const user_types_1 = require("../../modules/user/user.types");
-const error_handel_1 = require("../../utils/security/error.handel");
+const error_class_1 = require("../../utils/errorHandiling/error.class");
 const schema = new mongoose_1.Schema({
     to: {
         type: mongoose_1.Types.ObjectId,
@@ -71,7 +71,7 @@ schema.pre("save", async function () {
             status: { $in: [user_types_1.FriendRequestEnum.accepted, user_types_1.FriendRequestEnum.pending] }
         });
         if (request.length) {
-            throw new error_handel_1.BadRequestException("friend request already exist");
+            throw new error_class_1.BadRequestException("friend request already exist");
         }
     }
 });

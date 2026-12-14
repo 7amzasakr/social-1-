@@ -1,12 +1,12 @@
 import type { Types } from "mongoose"
 import { ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET } from "../config/config"
 import { userModel } from "../DB/models/user.model"
-import { NotFoundException, UnAuthorizedException } from "../utils/security/error.handel"
 import jwt from "jsonwebtoken"
 import { redisClient } from "../DB/redis.connection"
 import { userSessionJwtIdKey } from "../utils/redis.services"
 import type { NextFunction, Request, Response } from "express"
 import type { HUser } from "../modules/user/user.types"
+import { NotFoundException, UnAuthorizedException } from "../utils/errorHandiling/error.class"
 export enum TokenEnum {
     access,
     refresh

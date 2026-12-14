@@ -1,5 +1,5 @@
 import {S3Client} from "@aws-sdk/client-s3"
-import { R2_ACCESS_KEY_ID, R2_ENDPOINT } from "../config/config"
+import { R2_ACCESS_KEY_ID, R2_ENDPOINT, R2_SECRET_ACCESS_KEY } from "../config/config"
 
 export const r2 = new S3Client({
     region : "auto",
@@ -7,6 +7,6 @@ export const r2 = new S3Client({
 
     credentials : {
         accessKeyId : R2_ACCESS_KEY_ID,
-        secretAccessKey : R2_ACCESS_KEY_ID
+        secretAccessKey : R2_SECRET_ACCESS_KEY
     }
 })

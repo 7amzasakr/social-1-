@@ -45,7 +45,7 @@
 import { model, Schema, Types } from "mongoose";
 import { FriendRequestEnum, IFriendRequest } from "../../modules/user/user.types";
 import { number } from "zod";
-import { BadRequestException } from "../../utils/security/error.handel";
+import { BadRequestException } from "../../utils/errorHandiling/error.class";
 
 
 
