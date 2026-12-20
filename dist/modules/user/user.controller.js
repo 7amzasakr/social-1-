@@ -15,6 +15,8 @@ exports.routes = {
     base: "/users",
     signup: "/signup", //POST
     login: "/login", //POST
+    loginWithGoogle: "/login-with-gmail", //POST
+    loginWithFacebook: "/login-with-facebook", //POST
     profile: "/me", //GET,
     confirmEmail: "/confirm-email", //POST
     resendOtp: "/resend-otp", //POST
@@ -23,7 +25,12 @@ exports.routes = {
     sendFriendRequest: "/friend-request", //POST
     listFriendRequest: "/friend-request", //GET
     friendRequestRes: "/friend-request", //PATCH
-    deleteProfileImage: "/delete-profile-image" //DELETE
+    deleteProfileImage: "/delete-profile-image", //DELETE
+    forgetPassword: "/forget-password", //PATCH 
+    resetPassword: "/reset-password", //PATCH
+    updatePassword: "/update-password", //PATCH
+    search: "/search", //GET
+    logout: "/logout", // POST
 };
 router.post(exports.routes.signup, (0, success_res_1.successRes)(async (req, res) => {
     const { body } = req;
@@ -47,10 +54,55 @@ router.post(exports.routes.login, (0, success_res_1.successRes)(async (req, res)
         data,
     };
 }));
+router.post(exports.routes.loginWithGoogle, (0, success_res_1.successRes)(async (req, res) => {
+    const { token } = req.body;
+    const { data } = await user_services_1.userServices.googleLoginService({ token });
+    return {
+        data
+    };
+}));
+router.post(exports.routes.loginWithFacebook, (0, success_res_1.successRes)(async (req, res) => {
+    const { token } = req.body;
+    const { data } = await user_services_1.userServices.facebookLoginServices({ token });
+    return {
+        data
+    };
+}));
 router.post(exports.routes.resendOtp, (0, success_res_1.successRes)(async (req, res) => {
     const { email } = req.body;
     const { data } = await user_services_1.userServices.resendOtpService({ email });
     return { data };
+}));
+router.patch(exports.routes.forgetPassword, (0, success_res_1.successRes)(async (req, res) => {
+    const { email } = req.body;
+    const { data } = await user_services_1.userServices.forgetPassSendOtp({ email });
+    return {
+        data
+    };
+}));
+router.patch(exports.routes.resetPassword, (0, success_res_1.successRes)(async (req, res) => {
+    const { email, otp, password } = req.body;
+    const { data } = await user_services_1.userServices.resetPassword({ email, otp, password });
+    return { data };
+}));
+router.patch(exports.routes.updatePassword, auth_middlewares_1.auth, (0, success_res_1.successRes)(async (req, res) => {
+    const { oldPassword, newPassword } = req.body;
+    const { data } = await user_services_1.userServices.updatePassword({ user: req.user, oldPassword, newPassword });
+    return {
+        data
+    };
+}));
+router.get(exports.routes.search, auth_middlewares_1.auth, (0, success_res_1.successRes)(async (req, res) => {
+    const { name, page, limit } = req.query;
+    const data = await user_services_1.userServices.searchUsers({
+        currentId: req.user._id.toString(),
+        search: String(name ?? ""),
+        page: Math.max(Number(page) || 1, 1),
+        limit: Math.min(Math.max(Number(limit) || 10, 1), 50)
+    });
+    return {
+        data
+    };
 }));
 router.get(exports.routes.profile, auth_middlewares_1.auth, (0, success_res_1.successRes)(async (req, res) => {
     const { user } = req;

@@ -1,12 +1,14 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.loginBlockKey = exports.loginAttemptsKey = exports.userSessionJwtIdKey = exports.userSessionJwtIdPrefixKey = exports.attemptsBlockCountKey = exports.attemptsBlockKey = exports.attemptsKey = exports.resendOtpKey = exports.confirmEmailKey = exports.userPrefixKey = void 0;
+exports.loginBlockKey = exports.loginAttemptsKey = exports.userSessionJwtIdKey = exports.userSessionJwtIdPrefixKey = exports.attemptsBlockCountKey = exports.attemptsBlockKey = exports.attemptsKey = exports.forgetPasswordKey = exports.resendOtpKey = exports.confirmEmailKey = exports.userPrefixKey = void 0;
 const userPrefixKey = (userId) => `socialApp:users:${userId}:otp`;
 exports.userPrefixKey = userPrefixKey;
 const confirmEmailKey = (userId) => `${(0, exports.userPrefixKey)(userId)}:confirmEmail`;
 exports.confirmEmailKey = confirmEmailKey;
 const resendOtpKey = (userId) => `${(0, exports.userPrefixKey)(userId)}:resend`;
 exports.resendOtpKey = resendOtpKey;
+const forgetPasswordKey = (userId) => `${(0, exports.userPrefixKey)(userId)}:forgetPassword`;
+exports.forgetPasswordKey = forgetPasswordKey;
 const attemptsKey = (userId) => `${(0, exports.userPrefixKey)(userId)}:attempts`;
 exports.attemptsKey = attemptsKey;
 const attemptsBlockKey = (userId) => `${(0, exports.userPrefixKey)(userId)}:block`;

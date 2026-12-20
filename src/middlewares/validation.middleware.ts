@@ -1,30 +1,8 @@
-// import type { RequestHandler } from "express";
-// import type { ZodType } from "zod";
-// import { BadRequestException } from "../utils/errorHandiling/error.class";
-
-// export const validation = (schema: { body: ZodType }): RequestHandler => {
-//     return (req, res, next) => {
-//         const result = schema.body.safeParse(req.body);
-
-//         if (!result.success) {
-//             return next(
-//                 new BadRequestException(
-//                     result.error.issues
-//                         .map((issue) => issue.message)
-//                         .join(", ")
-//                 )
-//             );
-//         }
-
-//         req.body = result.data;
-//         return next();
-//     };
-// };
-
 
 import type { NextFunction, Request, Response } from "express";
 import type { ZodType } from "zod";
 import { BadRequestException } from "../utils/errorHandiling/error.class";
+import { GraphQLError } from "graphql";
 
 
 type RequestKey = "body" | "params" | "query"
@@ -54,4 +32,22 @@ export const validation = (schema: ValidationSchema) => {
         }
         next()
     }
+}
+
+
+export const graphQlValidation = async(schema: ZodType, args : object) => {
+    
+            const result = await schema!.safeParse(args ?? {})
+            if (!result.success) {
+               throw new GraphQLError("validation error",{
+                extensions : {
+                    status : 400,
+                    validationError : result.error.issues
+                }
+               })
+
+            }
+            // req.query is a read-only getter in express 5
+           
+    
 }

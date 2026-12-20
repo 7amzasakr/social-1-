@@ -10,6 +10,7 @@ var ProviderEnum;
 (function (ProviderEnum) {
     ProviderEnum[ProviderEnum["system"] = 0] = "system";
     ProviderEnum[ProviderEnum["google"] = 1] = "google";
+    ProviderEnum[ProviderEnum["facebook"] = 2] = "facebook";
 })(ProviderEnum || (exports.ProviderEnum = ProviderEnum = {}));
 var RoleEnum;
 (function (RoleEnum) {

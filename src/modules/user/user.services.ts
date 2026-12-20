@@ -2,15 +2,15 @@ import type { signupData } from "./user.validation";
 import { sendEmail } from "../../utils/email/sendEmail";
 import { emailTemplate } from "../../utils/email/emailTemplate";
 import { createHash } from "../../utils/security/hach";
-import {  resendOtpKey , confirmEmailKey,userSessionJwtIdKey,loginAttemptsKey,loginBlockKey, attemptsKey } from "../../utils/redis.services";
+import {  resendOtpKey , confirmEmailKey,userSessionJwtIdKey,loginAttemptsKey,loginBlockKey, attemptsKey, forgetPasswordKey } from "../../utils/redis.services";
 import { redisClient } from "../../DB/redis.connection";
 import { random } from "../../utils/email/createOtp";
 import { UserRepo } from "../../DB/repo/user.repo";
 import jwt from 'jsonwebtoken'
 import { compareHash } from "../../utils/security/hach";
-import { FriendRequestEnum, ProviderEnum } from "./user.types";
+import { FriendRequestEnum, HUser, ProviderEnum } from "./user.types";
 import { nanoid } from "nanoid";
-import { ACCESS_TOKEN_SECRET, R2_BUCKET_NAME, REFRESH_TOKEN_SECRET } from "../../config/config";
+import { ACCESS_TOKEN_SECRET, GOOGLE_CLIENT_ID, R2_BUCKET_NAME, REFRESH_TOKEN_SECRET } from "../../config/config";
 import type { loginData } from "./user.validation";
 import { Types } from "mongoose";
 // import { s3Config } from "../../aws/s3.services";
@@ -19,6 +19,10 @@ import { r2Service } from "../../cloudflare/r2.services";
 import { userModel } from "../../DB/models/user.model";
 import { BadRequestException, NotFoundException, UnAuthorizedException } from "../../utils/errorHandiling/error.class";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
+import {OAuth2Client} from 'google-auth-library'
+import axios from "axios";
+
+const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID) 
 
 class UserService{
     public name : string = "ahmed"
@@ -26,6 +30,8 @@ class UserService{
     private friendRequestRepo = new FriendRequestRepo()
     constructor(){ }
 
+
+    
 
     async signupServices(data: signupData){
         const isExist = await this.userRepo.findOne({
@@ -198,6 +204,119 @@ class UserService{
         
     }
 
+    async googleLoginService({ token }: { token: string }) {
+    const ticket = await googleClient.verifyIdToken({
+        idToken: token,
+        audience: GOOGLE_CLIENT_ID
+    })
+    const payload = ticket.getPayload()
+
+    if (!payload?.email || !payload.email_verified) {
+        throw new BadRequestException("invalid google account")
+    }
+
+    let user = await this.userRepo.findOne({ email: payload.email })
+
+    if (user && user.provider !== ProviderEnum.google) {
+        throw new BadRequestException("this email is registered with password, login normally")
+    }
+
+    if (!user) {
+        user = await this.userRepo.create({
+            firstName: payload.given_name ?? "user",
+            lastName: payload.family_name ?? "",
+            email: payload.email,
+            provider: ProviderEnum.google,
+            confirmedAt: new Date(),
+            ...(payload.picture ? { profileImage: { url: payload.picture } } : {}),
+        })
+    }
+
+    const jwtid = nanoid()
+
+    const accessToken = jwt.sign(
+        { _id: user._id, email: user.email },
+        ACCESS_TOKEN_SECRET,
+        { expiresIn: "30m", jwtid }
+    )
+    const refreshToken = jwt.sign(
+        { _id: user._id, email: user.email },
+        REFRESH_TOKEN_SECRET,
+        { expiresIn: "7d", jwtid }
+    )
+
+    await redisClient.set(userSessionJwtIdKey(user._id, jwtid), jwtid, {
+        expiration: { type: "EX", value: 7 * 24 * 60 * 60 }
+    })
+
+    return {
+        data: { accessToken, refreshToken }
+    }
+    }
+
+    async facebookLoginServices({token}:{token : string}){
+        if(!token){
+                throw new BadRequestException("facebook token is required")
+                
+        }
+        try{
+            const {data : result} = await axios.get("https://graph.facebook.com/me",{
+                params : {
+                    fields : "id,name,email,first_name,last_name",
+                    access_token : token
+                }
+            })
+
+            if(!result.email){
+                throw new BadRequestException("facebook account has no email")
+            }
+
+            let userData = await this.userRepo.findByEmail(result.email)
+
+        
+            if(userData &&userData?.provider !== ProviderEnum.facebook){
+                throw new BadRequestException("this email has registered with another provider , login normaly")
+            }
+
+            if(!userData){
+                userData = await this.userRepo.create({
+                    firstName: result.first_name ?? result.name?.split(" ")[0] ?? "user",
+                    lastName: result.last_name ?? "user",
+                    userName: result.name,
+                    email: result.email,
+                    provider: ProviderEnum.facebook,
+                    confirmedAt: new Date()
+                })
+            }
+
+            const jwtid = nanoid()
+
+            const accessToken = jwt.sign(
+                { _id: userData._id, email: userData.email },
+                ACCESS_TOKEN_SECRET,
+                { expiresIn: "30m", jwtid }
+            )
+            const refreshToken = jwt.sign(
+                { _id: userData._id, email: userData.email },
+                REFRESH_TOKEN_SECRET,
+                { expiresIn: "7d", jwtid }
+            )
+
+            await redisClient.set(userSessionJwtIdKey(userData._id, jwtid), jwtid, {
+                expiration: { type: "EX", value: 7 * 24 * 60 * 60 }
+            })
+
+            return {
+                data: { accessToken, refreshToken }
+            }
+
+
+        }catch(err){
+            console.log("facebook error");
+            throw err
+        }
+    }
+
     async confirmDataService({email,otp}:{email :string,otp : string}){
         const user = await this.userRepo.findOne({email})
         if(!user){
@@ -301,6 +420,165 @@ class UserService{
         }
 
     }
+
+    async forgetPassSendOtp({email}:{email: string}){
+        const user = await this.userRepo.findByEmail(email)
+
+        if(!user){
+            return {data:{}}
+        }
+
+        const otp = random(6)
+
+        const redisKey = forgetPasswordKey(user._id)
+
+        if(await redisClient.get(redisKey))
+            return {data :{}}
+
+        await redisClient.set(redisKey,await createHash(otp),{
+            expiration : {
+                type : "EX",
+                value : 5*60
+            }
+        })
+
+        await redisClient.del(`${redisKey}:attempts`)
+
+        await sendEmail({
+            to : email,
+            subject: "forget password",
+            html : emailTemplate({
+                otp,
+                subject :"forget password"
+            })
+        })
+        return {
+            data : {}
+        }
+
+    }
+
+    async resetPassword({email,otp,password}:{email : string, otp : string,password : string}){
+        const user = await this.userRepo.findOne({email :email})
+
+        if(!user){
+            throw new NotFoundException("user not found")
+        }
+
+        const redisKey = forgetPasswordKey(user._id)
+        const hashedOtp = await redisClient.get(redisKey)
+
+        if(!hashedOtp){
+            throw new BadRequestException("OTP expired or invalid")
+        }
+
+        const isOtpCorrect = await compareHash(
+            otp,
+            hashedOtp
+        )
+
+        const resetAttemptsKey = `${redisKey}:attempts`
+
+        if(!isOtpCorrect){
+            const attempts = await redisClient.incr(resetAttemptsKey)
+            if(attempts ===1){
+                await redisClient.expire(resetAttemptsKey,5*60)
+            }
+            if(attempts>=5){
+                await redisClient.del([redisKey,resetAttemptsKey])
+                throw new UnAuthorizedException()
+            }
+            
+            throw new BadRequestException("invalid OTP")
+        }
+
+        user.password = password
+        await user.save()
+
+        await redisClient.del([redisKey,resetAttemptsKey])
+        return {
+            data :{}
+        }
+    }
+
+    async updatePassword({user,oldPassword,newPassword}:{user:HUser,oldPassword : string,newPassword : string}){
+        if(user.provider !== ProviderEnum.system || !user.password){
+            throw new BadRequestException("this account uses social login, no password to update")
+        }
+
+        const password = await compareHash(oldPassword,user.password)
+        if(!password){
+            throw new BadRequestException("invalid old password")
+        }
+
+        if(oldPassword === newPassword){
+            throw new BadRequestException("new password must be different from old password")
+        }
+
+        user.password = newPassword
+        await user.save()
+        return {
+            data : {
+                msg : "password updated successfully"
+            }
+        }
+
+    }
+
+    async searchUsers({currentId ,search , page =1 , limit =10}:{currentId : string ,search : string , page :number , limit : number}){
+        const query = search?.trim()
+
+        if(!query){
+            throw new BadRequestException("search query is required")
+        }
+
+        const escapedSearch = query.replace(
+            /[.*+?^${}()|[\]\\]/g,
+            "\\$&"
+        )
+
+        const filter = {
+            _id : {$ne :new Types.ObjectId(currentId)},
+            $or : [
+                { firstName : { $regex : escapedSearch, $options : "i" } },
+                { lastName : { $regex : escapedSearch, $options : "i" } },
+                { userName : { $regex : escapedSearch, $options : "i" } },
+                { email : { $regex : escapedSearch, $options : "i" } }
+            ]
+        }
+
+        const safePage = Math.max(page,1)
+        const safeLimit = Math.min(Math.max(limit,1),50)
+        const skip = (safePage -1)*safeLimit
+
+        const [users,total] = await Promise.all([
+            userModel.find(filter)
+            .select("firstName lastName userName profileImage")
+            .skip(skip)
+            .limit(safeLimit)
+            .lean(),
+
+            userModel.countDocuments(filter)
+        ])
+
+        return {
+            users,
+            pagination : {
+                total,
+                page : safePage,
+                limit : safeLimit,
+                totalPages : Math.ceil(total/safeLimit)
+            }
+        }
+
+
+    }
+
+
+
+
+
+
 
     // async presignerCreate(filename : string , contentType : string , userId : string|Types.ObjectId){
     //     const {key, url}= await s3Config.createPresignedURL({

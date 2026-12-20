@@ -1,10 +1,8 @@
 "use strict";
-// import type { RequestHandler } from "express";
-// import type { ZodType } from "zod";
-// import { BadRequestException } from "../utils/errorHandiling/error.class";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validation = void 0;
+exports.graphQlValidation = exports.validation = void 0;
 const error_class_1 = require("../utils/errorHandiling/error.class");
+const graphql_1 = require("graphql");
 const validation = (schema) => {
     return (req, res, next) => {
         const errors = [];
@@ -28,3 +26,16 @@ const validation = (schema) => {
     };
 };
 exports.validation = validation;
+const graphQlValidation = async (schema, args) => {
+    const result = await schema.safeParse(args ?? {});
+    if (!result.success) {
+        throw new graphql_1.GraphQLError("validation error", {
+            extensions: {
+                status: 400,
+                validationError: result.error.issues
+            }
+        });
+    }
+    // req.query is a read-only getter in express 5
+};
+exports.graphQlValidation = graphQlValidation;

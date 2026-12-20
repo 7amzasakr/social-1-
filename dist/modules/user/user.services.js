@@ -16,11 +16,15 @@ const hach_2 = require("../../utils/security/hach");
 const user_types_1 = require("./user.types");
 const nanoid_1 = require("nanoid");
 const config_1 = require("../../config/config");
+const mongoose_1 = require("mongoose");
 // import { s3Config } from "../../aws/s3.services";
 const friendRequest_repo_1 = require("../../DB/repo/friendRequest.repo");
 const r2_services_1 = require("../../cloudflare/r2.services");
 const user_model_1 = require("../../DB/models/user.model");
 const error_class_1 = require("../../utils/errorHandiling/error.class");
+const google_auth_library_1 = require("google-auth-library");
+const axios_1 = __importDefault(require("axios"));
+const googleClient = new google_auth_library_1.OAuth2Client(config_1.GOOGLE_CLIENT_ID);
 class UserService {
     name = "ahmed";
     userRepo = new user_repo_1.UserRepo();
@@ -160,6 +164,82 @@ class UserService {
             }
         };
     }
+    async googleLoginService({ token }) {
+        const ticket = await googleClient.verifyIdToken({
+            idToken: token,
+            audience: config_1.GOOGLE_CLIENT_ID
+        });
+        const payload = ticket.getPayload();
+        if (!payload?.email || !payload.email_verified) {
+            throw new error_class_1.BadRequestException("invalid google account");
+        }
+        let user = await this.userRepo.findOne({ email: payload.email });
+        if (user && user.provider !== user_types_1.ProviderEnum.google) {
+            throw new error_class_1.BadRequestException("this email is registered with password, login normally");
+        }
+        if (!user) {
+            user = await this.userRepo.create({
+                firstName: payload.given_name ?? "user",
+                lastName: payload.family_name ?? "",
+                email: payload.email,
+                provider: user_types_1.ProviderEnum.google,
+                confirmedAt: new Date(),
+                ...(payload.picture ? { profileImage: { url: payload.picture } } : {}),
+            });
+        }
+        const jwtid = (0, nanoid_1.nanoid)();
+        const accessToken = jsonwebtoken_1.default.sign({ _id: user._id, email: user.email }, config_1.ACCESS_TOKEN_SECRET, { expiresIn: "30m", jwtid });
+        const refreshToken = jsonwebtoken_1.default.sign({ _id: user._id, email: user.email }, config_1.REFRESH_TOKEN_SECRET, { expiresIn: "7d", jwtid });
+        await redis_connection_1.redisClient.set((0, redis_services_1.userSessionJwtIdKey)(user._id, jwtid), jwtid, {
+            expiration: { type: "EX", value: 7 * 24 * 60 * 60 }
+        });
+        return {
+            data: { accessToken, refreshToken }
+        };
+    }
+    async facebookLoginServices({ token }) {
+        if (!token) {
+            throw new error_class_1.BadRequestException("facebook token is required");
+        }
+        try {
+            const { data: result } = await axios_1.default.get("https://graph.facebook.com/me", {
+                params: {
+                    fields: "id,name,email,first_name,last_name",
+                    access_token: token
+                }
+            });
+            if (!result.email) {
+                throw new error_class_1.BadRequestException("facebook account has no email");
+            }
+            let userData = await this.userRepo.findByEmail(result.email);
+            if (userData && userData?.provider !== user_types_1.ProviderEnum.facebook) {
+                throw new error_class_1.BadRequestException("this email has registered with another provider , login normaly");
+            }
+            if (!userData) {
+                userData = await this.userRepo.create({
+                    firstName: result.first_name ?? result.name?.split(" ")[0] ?? "user",
+                    lastName: result.last_name ?? "user",
+                    userName: result.name,
+                    email: result.email,
+                    provider: user_types_1.ProviderEnum.facebook,
+                    confirmedAt: new Date()
+                });
+            }
+            const jwtid = (0, nanoid_1.nanoid)();
+            const accessToken = jsonwebtoken_1.default.sign({ _id: userData._id, email: userData.email }, config_1.ACCESS_TOKEN_SECRET, { expiresIn: "30m", jwtid });
+            const refreshToken = jsonwebtoken_1.default.sign({ _id: userData._id, email: userData.email }, config_1.REFRESH_TOKEN_SECRET, { expiresIn: "7d", jwtid });
+            await redis_connection_1.redisClient.set((0, redis_services_1.userSessionJwtIdKey)(userData._id, jwtid), jwtid, {
+                expiration: { type: "EX", value: 7 * 24 * 60 * 60 }
+            });
+            return {
+                data: { accessToken, refreshToken }
+            };
+        }
+        catch (err) {
+            console.log("facebook error");
+            throw err;
+        }
+    }
     async confirmDataService({ email, otp }) {
         const user = await this.userRepo.findOne({ email });
         if (!user) {
@@ -236,6 +316,119 @@ class UserService {
         return {
             data: {
                 msg: "OTP sent successfully"
+            }
+        };
+    }
+    async forgetPassSendOtp({ email }) {
+        const user = await this.userRepo.findByEmail(email);
+        if (!user) {
+            return { data: {} };
+        }
+        const otp = (0, createOtp_1.random)(6);
+        const redisKey = (0, redis_services_1.forgetPasswordKey)(user._id);
+        if (await redis_connection_1.redisClient.get(redisKey))
+            return { data: {} };
+        await redis_connection_1.redisClient.set(redisKey, await (0, hach_1.createHash)(otp), {
+            expiration: {
+                type: "EX",
+                value: 5 * 60
+            }
+        });
+        await redis_connection_1.redisClient.del(`${redisKey}:attempts`);
+        await (0, sendEmail_1.sendEmail)({
+            to: email,
+            subject: "forget password",
+            html: (0, emailTemplate_1.emailTemplate)({
+                otp,
+                subject: "forget password"
+            })
+        });
+        return {
+            data: {}
+        };
+    }
+    async resetPassword({ email, otp, password }) {
+        const user = await this.userRepo.findOne({ email: email });
+        if (!user) {
+            throw new error_class_1.NotFoundException("user not found");
+        }
+        const redisKey = (0, redis_services_1.forgetPasswordKey)(user._id);
+        const hashedOtp = await redis_connection_1.redisClient.get(redisKey);
+        if (!hashedOtp) {
+            throw new error_class_1.BadRequestException("OTP expired or invalid");
+        }
+        const isOtpCorrect = await (0, hach_2.compareHash)(otp, hashedOtp);
+        const resetAttemptsKey = `${redisKey}:attempts`;
+        if (!isOtpCorrect) {
+            const attempts = await redis_connection_1.redisClient.incr(resetAttemptsKey);
+            if (attempts === 1) {
+                await redis_connection_1.redisClient.expire(resetAttemptsKey, 5 * 60);
+            }
+            if (attempts >= 5) {
+                await redis_connection_1.redisClient.del([redisKey, resetAttemptsKey]);
+                throw new error_class_1.UnAuthorizedException();
+            }
+            throw new error_class_1.BadRequestException("invalid OTP");
+        }
+        user.password = password;
+        await user.save();
+        await redis_connection_1.redisClient.del([redisKey, resetAttemptsKey]);
+        return {
+            data: {}
+        };
+    }
+    async updatePassword({ user, oldPassword, newPassword }) {
+        if (user.provider !== user_types_1.ProviderEnum.system || !user.password) {
+            throw new error_class_1.BadRequestException("this account uses social login, no password to update");
+        }
+        const password = await (0, hach_2.compareHash)(oldPassword, user.password);
+        if (!password) {
+            throw new error_class_1.BadRequestException("invalid old password");
+        }
+        if (oldPassword === newPassword) {
+            throw new error_class_1.BadRequestException("new password must be different from old password");
+        }
+        user.password = newPassword;
+        await user.save();
+        return {
+            data: {
+                msg: "password updated successfully"
+            }
+        };
+    }
+    async searchUsers({ currentId, search, page = 1, limit = 10 }) {
+        const query = search?.trim();
+        if (!query) {
+            throw new error_class_1.BadRequestException("search query is required");
+        }
+        const escapedSearch = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const filter = {
+            _id: { $ne: new mongoose_1.Types.ObjectId(currentId) },
+            $or: [
+                { firstName: { $regex: escapedSearch, $options: "i" } },
+                { lastName: { $regex: escapedSearch, $options: "i" } },
+                { userName: { $regex: escapedSearch, $options: "i" } },
+                { email: { $regex: escapedSearch, $options: "i" } }
+            ]
+        };
+        const safePage = Math.max(page, 1);
+        const safeLimit = Math.min(Math.max(limit, 1), 50);
+        const skip = (safePage - 1) * safeLimit;
+        const [users, total] = await Promise.all([
+            user_model_1.userModel.find(filter)
+                .select("firstName lastName userName profileImage")
+                .skip(skip)
+                .limit(safeLimit)
+                .lean(),
+            user_model_1.userModel.countDocuments(filter)
+        ]);
+        return {
+            users,
+            pagination: {
+                total,
+                page: safePage,
+                limit: safeLimit,
+                totalPages: Math.ceil(total / safeLimit)
             }
         };
     }

@@ -1,4 +1,4 @@
-import type { Types } from "mongoose"
+import { Types } from "mongoose"
 import { ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET } from "../config/config"
 import { userModel } from "../DB/models/user.model"
 import jwt from "jsonwebtoken"
@@ -67,4 +67,12 @@ export const auth = async (req : Request, res : Response, next : NextFunction)=>
     req.jti = jti 
 
     next()
+}
+
+
+export const graphQlAuth = async (authorization : string)=>{
+    const {jti,user}= await decodeToken({authorization,tokenType : TokenEnum.access})
+    return {
+        jti , user
+    }
 }

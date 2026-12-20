@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.auth = exports.decodeToken = exports.TokenEnum = void 0;
+exports.graphQlAuth = exports.auth = exports.decodeToken = exports.TokenEnum = void 0;
 const config_1 = require("../config/config");
 const user_model_1 = require("../DB/models/user.model");
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
@@ -55,3 +55,10 @@ const auth = async (req, res, next) => {
     next();
 };
 exports.auth = auth;
+const graphQlAuth = async (authorization) => {
+    const { jti, user } = await (0, exports.decodeToken)({ authorization, tokenType: TokenEnum.access });
+    return {
+        jti, user
+    };
+};
+exports.graphQlAuth = graphQlAuth;

@@ -16,6 +16,8 @@ export const routes = {
     base : "/users",
     signup : "/signup",                                             //POST
     login : "/login",                                               //POST
+    loginWithGoogle : "/login-with-gmail",                          //POST
+    loginWithFacebook : "/login-with-facebook",                     //POST
     profile : "/me",                                                //GET,
     confirmEmail : "/confirm-email",                                //POST
     resendOtp : "/resend-otp",                                      //POST
@@ -24,7 +26,13 @@ export const routes = {
     sendFriendRequest : "/friend-request",                          //POST
     listFriendRequest : "/friend-request",                          //GET
     friendRequestRes : "/friend-request",                           //PATCH
-    deleteProfileImage : "/delete-profile-image"                    //DELETE
+    deleteProfileImage : "/delete-profile-image",                   //DELETE
+    forgetPassword : "/forget-password",                            //PATCH 
+    resetPassword : "/reset-password",                              //PATCH
+    updatePassword : "/update-password",                            //PATCH
+    search : "/search",                                              //GET
+
+    logout: "/logout",                          // POST
 }
  
 router.post(routes.signup,successRes(async(req,res)=>{
@@ -56,6 +64,27 @@ router.post(routes.login,successRes(
     }
 ))
 
+router.post(routes.loginWithGoogle,successRes(
+    async (req,res)=>{
+        const { token } = req.body
+        const { data } = await userServices.googleLoginService({ token })
+        return {
+            data
+        }
+    }
+))
+
+router.post(routes.loginWithFacebook,successRes(
+    async (req,res)=>{
+        const { token } = req.body
+        const { data } = await userServices.facebookLoginServices({ token })
+        return {
+            data
+        }
+    }
+))
+
+
 router.post(routes.resendOtp,successRes(
     async(req,res)=>{
         const {email} = req.body
@@ -64,6 +93,54 @@ router.post(routes.resendOtp,successRes(
     }
 ))
 
+router.patch(routes.forgetPassword,successRes(
+    async (req,res)=>{
+        const {email} = req.body
+        const { data } = await userServices.forgetPassSendOtp({ email })
+        return {
+            data
+        }
+    }
+))
+
+router.patch(routes.resetPassword,successRes(
+    async(req,res)=>{
+        const {email,otp,password} = req.body
+        const {data} = await userServices.resetPassword({email,otp,password})
+        return {data}
+    }
+))
+
+router.patch(routes.updatePassword,auth,successRes(
+    async (req,res)=>{
+        const {oldPassword,newPassword}=req.body
+        const {data} = await userServices.updatePassword({user : req.user!,oldPassword,newPassword})
+        return {
+            data
+        }
+    }
+))
+
+router.get(routes.search,auth,successRes(
+    async (req,res)=>{
+        const { name, page, limit } = req.query;
+
+        const data = await userServices.searchUsers({
+            currentId : req.user!._id.toString(),
+            search : String(name ?? ""),
+            page : Math.max(Number(page) || 1, 1),
+            limit : Math.min(Math.max(Number(limit) || 10, 1), 50)
+        });
+        return {
+            data
+        }
+    }
+))
+
+
+
+
+
 router.get(routes.profile,auth,successRes(async(req ,res)=>{
     const {user} = req 
     return {
@@ -71,12 +148,7 @@ router.get(routes.profile,auth,successRes(async(req ,res)=>{
     }
 }))
 
-router.patch(
-    routes.profileImage,
-    auth,
-    uploadImage.single("image"),
-    fileCheck(),
-    successRes(async (req) => {
+router.patch(routes.profileImage,auth,uploadImage.single("image"),fileCheck(),successRes(async (req) => {
         if (!req.file) {
             throw new BadRequestException("image is required")
         }

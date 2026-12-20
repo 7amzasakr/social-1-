@@ -11,6 +11,7 @@ import morgan from "morgan"
 import { IError } from "./utils/errorHandiling/error.tyoes"
 import { GraphQLInt, GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql"
 import {createHandler} from "graphql-http/lib/use/express"
+import { schema } from "./graphQl/schema.gql"
 // const createWritePipe = promisify(pipeline)
 
 
@@ -50,41 +51,14 @@ app.use(postRoutes.base,postRouter)
 // app.use("/uploads",express.static("./uploads"))
 
 
-const schema = new GraphQLSchema({
-    query : new GraphQLObjectType({
-        name : "Query",
-        fields : {
 
-            hello : {
-                type : GraphQLString,
-                resolve : ()=>{
-                    return "hello"
-                }
-            },
-            name : {
-                type : GraphQLInt,
-                resolve : ()=>{
-                    return 10
-                }
-            }
-        }
-    }),
-    mutation : new GraphQLObjectType({
-        name : "Mutation",
-        fields : {
-            login : {
-                type:GraphQLString,
-                resolve : ()=>{
-                    return "hello from mutation"
-                }
-            }
-        }
-    })
-})
 
 
 app.all("/graphQl",createHandler({
-    schema
+    schema,
+    context : (req)=>{
+        return {authorization : req.raw.headers.authorization}
+    }
 }))
 
 

@@ -45,3 +45,11 @@ export const sendFriendRequestSchema = {
 }
 
 export type sendFriendRequestSchema = z.infer<typeof sendFriendRequestSchema.body>
+
+
+
+
+
+export const sayHelloSchema = z.strictObject({
+    name : z.string().min(1)
+})

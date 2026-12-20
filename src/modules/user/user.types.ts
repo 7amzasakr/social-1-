@@ -6,7 +6,8 @@ export enum GenderEnum {
 }
 export enum ProviderEnum {
     system ,
-    google
+    google ,
+    facebook
 }
 export enum RoleEnum {
     user,
