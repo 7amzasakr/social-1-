@@ -492,6 +492,39 @@ class UserService {
             }
         };
     }
+    async listFriends(userId) {
+        const friendRequests = await this.friendRequestRepo.find({
+            $or: [
+                { to: userId },
+                { from: userId }
+            ],
+            status: user_types_1.FriendRequestEnum.accepted
+        }, {
+            populate: [
+                {
+                    path: "from",
+                    match: {
+                        _id: {
+                            $ne: userId
+                        }
+                    }
+                }, {
+                    path: "to",
+                    match: {
+                        _id: { $ne: userId }
+                    }
+                }
+            ]
+        });
+        const friends = friendRequests.map(ele => {
+            return ele.to || ele.from;
+        });
+        return {
+            data: {
+                friends
+            }
+        };
+    }
     async friendRequestResponse(userId, friendReq, status) {
         const friendRequest = await this.friendRequestRepo.findOne({
             _id: friendReq,

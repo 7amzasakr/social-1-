@@ -31,7 +31,7 @@ export const routes = {
     resetPassword : "/reset-password",                              //PATCH
     updatePassword : "/update-password",                            //PATCH
     search : "/search",                                              //GET
-
+    listFriends : "/friends",
     logout: "/logout",                          // POST
 }
  
@@ -204,6 +204,14 @@ router.route(routes.sendFriendRequest)
         
         }
     ))
+
+router.get(routes.listFriends,auth,successRes(
+    async(req,res)=>{
+        const {data} = await userServices.listFriends(req.user?._id as Types.ObjectId);
+
+        return {data}
+    }
+))
 
 
 router.post("/upload",upload.single("file"),async(req ,res)=>{

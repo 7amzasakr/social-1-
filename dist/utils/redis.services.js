@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.loginBlockKey = exports.loginAttemptsKey = exports.userSessionJwtIdKey = exports.userSessionJwtIdPrefixKey = exports.attemptsBlockCountKey = exports.attemptsBlockKey = exports.attemptsKey = exports.forgetPasswordKey = exports.resendOtpKey = exports.confirmEmailKey = exports.userPrefixKey = void 0;
+exports.userSocketsKey = exports.loginBlockKey = exports.loginAttemptsKey = exports.userSessionJwtIdKey = exports.userSessionJwtIdPrefixKey = exports.attemptsBlockCountKey = exports.attemptsBlockKey = exports.attemptsKey = exports.forgetPasswordKey = exports.resendOtpKey = exports.confirmEmailKey = exports.userPrefixKey = void 0;
 const userPrefixKey = (userId) => `socialApp:users:${userId}:otp`;
 exports.userPrefixKey = userPrefixKey;
 const confirmEmailKey = (userId) => `${(0, exports.userPrefixKey)(userId)}:confirmEmail`;
@@ -27,3 +27,7 @@ const loginAttemptsKey = (userId) => `socialApp:users:${userId}:login:attempts`;
 exports.loginAttemptsKey = loginAttemptsKey;
 const loginBlockKey = (userId) => `socialApp:users:${userId}:login:block`;
 exports.loginBlockKey = loginBlockKey;
+const userSocketsKey = (userId) => {
+    return `users:${userId}:sockets`;
+};
+exports.userSocketsKey = userSocketsKey;

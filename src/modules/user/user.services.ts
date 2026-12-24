@@ -645,6 +645,40 @@ class UserService{
         }
     }
 
+     async listFriends(userId : Types.ObjectId){
+        const friendRequests = await this.friendRequestRepo.find({
+            $or :[
+                {to:userId},
+                {from : userId}
+            ],
+            status : FriendRequestEnum.accepted
+        },{
+            populate : [
+                {
+                    path :"from",
+                    match :{
+                        _id:{
+                            $ne:userId
+                        }
+                    }
+                },{
+                    path : "to",
+                    match : {
+                        _id : {$ne : userId}
+                    }
+                }
+            ]
+        })
+        const friends = friendRequests.map(ele=>{
+            return ele.to || ele.from
+        })
+        return {
+            data : {
+                friends
+            }
+        }
+    }
+
     async friendRequestResponse(userId : Types.ObjectId , friendReq : Types.ObjectId ,status : FriendRequestEnum.accepted | FriendRequestEnum.rejected ){
         const friendRequest = await this.friendRequestRepo.findOne({
             _id : friendReq,

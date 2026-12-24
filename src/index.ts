@@ -1,6 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from "express"
 import userRouter,{routes as userRoutes} from "./modules/user/user.controller"
 import postRouter,{routes as postRoutes} from "./modules/post/post.controller"
+import chatRouter,{routes as chatRoutes} from "./modules/chat/chat.controller"
 import { PORT } from "./config/config"
 import { DBConnection } from "./DB/mongo.connection"
 import { userModel } from "./DB/models/user.model"
@@ -12,12 +13,26 @@ import { IError } from "./utils/errorHandiling/error.tyoes"
 import { GraphQLInt, GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql"
 import {createHandler} from "graphql-http/lib/use/express"
 import { schema } from "./graphQl/schema.gql"
+import { Server } from "socket.io"
+import cors from "cors"
+import { decodeToken } from "./middlewares/auth.middlewares"
+import type { HUser } from "./modules/user/user.types"
+import { redisClient } from "./DB/redis.connection"
+import { userSocketsKey } from "./utils/redis.services"
+import { initIo } from "./socket/socket"
+
+declare module "socket.io" {
+    interface Socket {
+        user?: HUser
+    }
+}
 // const createWritePipe = promisify(pipeline)
 
 
 const app = express()
 app.use(express.json())
 DBConnection()
+app.use(cors())
 app.use(morgan("dev"))
 
 
@@ -48,6 +63,7 @@ app.get("/hooks",async(req,res)=>{
 
 app.use(userRoutes.base,userRouter)
 app.use(postRoutes.base,postRouter)
+app.use(chatRoutes.base,chatRouter)
 // app.use("/uploads",express.static("./uploads"))
 
 
@@ -85,6 +101,8 @@ app.use((err:IError,req:Request,res:Response,next:NextFunction)=>{
     })
 })
 
-app.listen(PORT,()=>{
+const httpServer = app.listen(PORT,()=>{
    console.log("server is running on port ",PORT);    
 })
+
+initIo(httpServer)

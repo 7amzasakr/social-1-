@@ -30,6 +30,7 @@ exports.routes = {
     resetPassword: "/reset-password", //PATCH
     updatePassword: "/update-password", //PATCH
     search: "/search", //GET
+    listFriends: "/friends",
     logout: "/logout", // POST
 };
 router.post(exports.routes.signup, (0, success_res_1.successRes)(async (req, res) => {
@@ -148,6 +149,10 @@ router.route(exports.routes.sendFriendRequest)
     return {
         data
     };
+}));
+router.get(exports.routes.listFriends, auth_middlewares_1.auth, (0, success_res_1.successRes)(async (req, res) => {
+    const { data } = await user_services_1.userServices.listFriends(req.user?._id);
+    return { data };
 }));
 router.post("/upload", uploadFile_1.upload.single("file"), async (req, res) => {
     if (!req.file) {

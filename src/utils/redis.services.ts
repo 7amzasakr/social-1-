@@ -27,3 +27,8 @@ export const loginAttemptsKey = (userId : string | Types.ObjectId)=>
 
 export const loginBlockKey = (userId : string| Types.ObjectId)=>
     `socialApp:users:${userId}:login:block`
+
+
+export const userSocketsKey = (userId : string)=>{
+    return `users:${userId}:sockets`
+}

@@ -39,6 +39,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 const user_controller_1 = __importStar(require("./modules/user/user.controller"));
 const post_controller_1 = __importStar(require("./modules/post/post.controller"));
+const chat_controller_1 = __importStar(require("./modules/chat/chat.controller"));
 const config_1 = require("./config/config");
 const mongo_connection_1 = require("./DB/mongo.connection");
 const user_model_1 = require("./DB/models/user.model");
@@ -48,10 +49,13 @@ const user_model_1 = require("./DB/models/user.model");
 const morgan_1 = __importDefault(require("morgan"));
 const express_2 = require("graphql-http/lib/use/express");
 const schema_gql_1 = require("./graphQl/schema.gql");
+const cors_1 = __importDefault(require("cors"));
+const socket_1 = require("./socket/socket");
 // const createWritePipe = promisify(pipeline)
 const app = (0, express_1.default)();
 app.use(express_1.default.json());
 (0, mongo_connection_1.DBConnection)();
+app.use((0, cors_1.default)());
 app.use((0, morgan_1.default)("dev"));
 app.get("/", (req, res, next) => {
     res.status(200).json({
@@ -73,6 +77,7 @@ app.get("/hooks", async (req, res) => {
 });
 app.use(user_controller_1.routes.base, user_controller_1.default);
 app.use(post_controller_1.routes.base, post_controller_1.default);
+app.use(chat_controller_1.routes.base, chat_controller_1.default);
 // app.use("/uploads",express.static("./uploads"))
 app.all("/graphQl", (0, express_2.createHandler)({
     schema: schema_gql_1.schema,
@@ -92,6 +97,7 @@ app.use((err, req, res, next) => {
         statusCode: err.statusCode
     });
 });
-app.listen(config_1.PORT, () => {
+const httpServer = app.listen(config_1.PORT, () => {
     console.log("server is running on port ", config_1.PORT);
 });
+(0, socket_1.initIo)(httpServer);
