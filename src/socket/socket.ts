@@ -15,15 +15,20 @@ export const initIo = (httpServer : HttpServer)=>{
             origin:"*"
         }
     });
+
+    io.use(async(socket,next)=>{
+        try{
+            const {user} = await decodeToken({authorization : socket.handshake.auth?.accessToken})
+            socket.user = user
+            next()
+        }catch(err){
+            next(err instanceof Error ? err : new Error("unauthorized"))
+        }
+    })
+
     onConnection()
     return io 
 } 
-
-// io.use(async(socket,next)=>{
-//     const {user} = await decodeToken({authorization : socket.handshake.auth.accessToken})
-//     socket.user = user
-//     next()
-// })
 
 
 const addUserSocket = async(socketId : string,userSockets : string[],userId : string)=>{

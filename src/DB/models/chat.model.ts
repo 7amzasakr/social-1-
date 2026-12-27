@@ -17,7 +17,7 @@ const messageSchema = new Schema<IMessage>({
 
 const schema = new Schema<IChat>({
     messages:{type : [messageSchema]},
-    participants : {
+    participant : {
             type : [Types.ObjectId],
             ref : "User",
             required : true
@@ -31,10 +31,16 @@ const schema = new Schema<IChat>({
         required : function(this){
             return this.isGroup ?? false
         }
+    },
+    name : {
+        type : String,
+        required : function(this){
+            return this.isGroup ?? false
+        }
     }
     
 },{
     timestamps : true
 })
 
-export const chatModel = model("chat",schema)
+export const chatModel = model<IChat>("chat",schema)

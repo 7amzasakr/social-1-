@@ -9,10 +9,11 @@ export interface IMessage {
 }
 
 export interface IChat {
-    participants : Types.ObjectId[],
+    participant : Types.ObjectId[],
     messages : IMessage[]
     createdAt : Date
     updatedAt : Date
     isGroup : boolean
+    name : string
     roomId : string 
 }
