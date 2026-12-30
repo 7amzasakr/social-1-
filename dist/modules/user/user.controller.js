@@ -107,8 +107,10 @@ router.get(exports.routes.search, auth_middlewares_1.auth, (0, success_res_1.suc
 }));
 router.get(exports.routes.profile, auth_middlewares_1.auth, (0, success_res_1.successRes)(async (req, res) => {
     const { user } = req;
+    const { data } = await user_services_1.userServices.getUserGroups(user?._id);
     return {
-        data: user
+        data: { user: user,
+            groups: data.groups }
     };
 }));
 router.patch(exports.routes.profileImage, auth_middlewares_1.auth, uploadFile_1.uploadImage.single("image"), (0, fileCheck_1.fileCheck)(), (0, success_res_1.successRes)(async (req) => {

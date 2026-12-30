@@ -24,6 +24,7 @@ const user_model_1 = require("../../DB/models/user.model");
 const error_class_1 = require("../../utils/errorHandiling/error.class");
 const google_auth_library_1 = require("google-auth-library");
 const axios_1 = __importDefault(require("axios"));
+const chat_model_1 = require("../../DB/models/chat.model");
 const googleClient = new google_auth_library_1.OAuth2Client(config_1.GOOGLE_CLIENT_ID);
 class UserService {
     name = "ahmed";
@@ -141,7 +142,7 @@ class UserService {
             _id: user._id,
             email: user.email
         }, config_1.ACCESS_TOKEN_SECRET, {
-            expiresIn: "30m",
+            expiresIn: "2d",
             jwtid
         });
         const refreshToken = jsonwebtoken_1.default.sign({
@@ -584,6 +585,14 @@ class UserService {
         await user.save();
         return {
             data: { msg: "profile image deleted" }
+        };
+    }
+    async getUserGroups(userId) {
+        const groups = await chat_model_1.chatModel.find({ isGroup: true, participant: { $in: [userId] } });
+        return {
+            data: {
+                groups
+            }
         };
     }
 }

@@ -3,6 +3,8 @@ import { Server } from "socket.io";
 import { redisClient } from "../DB/redis.connection";
 import { decodeToken } from "../middlewares/auth.middlewares";
 import { userSocketsKey } from "../utils/redis.services";
+import ChatEvents from "../modules/chat/chat.events";
+import chatGateway from "../modules/chat/chat.gateway";
 
 
 let io: Server
@@ -25,11 +27,9 @@ export const initIo = (httpServer : HttpServer)=>{
             next(err instanceof Error ? err : new Error("unauthorized"))
         }
     })
-
     onConnection()
     return io 
 } 
-
 
 const addUserSocket = async(socketId : string,userSockets : string[],userId : string)=>{
     userSockets.push(socketId)
@@ -49,6 +49,12 @@ const onConnection = ()=>{
         //const userSockets = connectedSockets.get(userId)||[]
 
         addUserSocket(socket.id,userSockets,userId)
+
+        chatGateway.register(socket)
+        socket.on("sendMessage",(data)=>{
+            console.log({data});
+            
+        })
 
         socket.on("disconnect",()=>{
             removeUserSocket(socket.id,userSockets,userId)

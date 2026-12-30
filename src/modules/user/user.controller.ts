@@ -143,8 +143,12 @@ router.get(routes.search,auth,successRes(
 
 router.get(routes.profile,auth,successRes(async(req ,res)=>{
     const {user} = req 
+    const {data} = await userServices.getUserGroups(user?._id as Types.ObjectId)
     return {
-        data :user as Object
+        data :{user : user as Object,
+            groups : data.groups
+
+        }
     }
 }))
 

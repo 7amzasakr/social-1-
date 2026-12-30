@@ -36,8 +36,15 @@ const userSchema = new mongoose_1.Schema({
             return (0, encryption_1.encryption)(value);
         },
         get(value) {
-            //return "0"
-            return (0, encryption_1.decryption)(value);
+            if (!value)
+                return value;
+            try {
+                return (0, encryption_1.decryption)(value);
+            }
+            catch {
+                // value may already be decrypted when a populated user is serialized
+                return value;
+            }
         }
     },
     age: Number,

@@ -21,6 +21,7 @@ import { BadRequestException, NotFoundException, UnAuthorizedException } from ".
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import {OAuth2Client} from 'google-auth-library'
 import axios from "axios";
+import { chatModel } from "../../DB/models/chat.model";
 
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID) 
 
@@ -177,7 +178,7 @@ class UserService{
             email :  user.email
             
         },ACCESS_TOKEN_SECRET,{
-            expiresIn : "30m",
+            expiresIn : "2d",
             jwtid 
         })
 
@@ -750,6 +751,16 @@ class UserService{
 
         return {
             data: { msg: "profile image deleted" }
+        }
+    }
+
+
+    async getUserGroups(userId : Types.ObjectId){
+        const groups = await chatModel.find({isGroup : true,participant  :{$in : [userId]}})
+        return {
+            data : {
+                groups
+            }
         }
     }
 }

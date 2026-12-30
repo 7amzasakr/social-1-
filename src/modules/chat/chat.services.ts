@@ -4,6 +4,9 @@ import { FriendRequestRepo } from "../../DB/repo/friendRequest.repo";
 import { UserRepo } from "../../DB/repo/user.repo";
 import { BadRequestException, NotFoundException } from "../../utils/errorHandiling/error.class";
 import { HUser } from "../user/user.types";
+import { nanoid } from "nanoid";
+import { Socket } from "socket.io";
+import { Type } from "@aws-sdk/client-s3";
 
 
 
@@ -72,6 +75,59 @@ class ChatServices {
 
     } 
 
+    async createGroup(userId : Types.ObjectId,name : string , participant :Types.ObjectId[] = []){
+        if(!name?.trim()){
+            throw new BadRequestException("group name is required")
+        }
+
+        const uniqueParticipantIds = [
+            ...new Map(
+                (Array.isArray(participant) ? participant : [])
+                    .filter(id => String(id) !== String(userId))
+                    .map(id => [String(id), id])
+            ).values()
+        ]
+
+        if(uniqueParticipantIds.length){
+            const isParticipantExist = await this.userRepo.find({
+                _id : {$in : uniqueParticipantIds}
+            })
+            if(uniqueParticipantIds.length != isParticipantExist.length){
+                throw new BadRequestException("some ids not found")
+            }
+        }
+
+        const group =  await this.chatRepo.create({
+            group : name, 
+            isGroup : true,
+            participant : [...uniqueParticipantIds, userId],
+            roomId : nanoid(5)
+        })
+
+        return {
+            data : group 
+        }
+    }
+
+    async getGroupChat(userId : Types.ObjectId, groupId : string){
+        const group =  await this.chatRepo.findOne({
+            isGroup : true,
+            _id : groupId,
+            participant : {
+                $in : [userId]
+            },
+        },{
+            populate :[
+                {
+                    path : "messages.createdBy"
+                }
+            ]
+        })
+        if(!group){
+            throw new NotFoundException("group not found")
+        }
+        return {data : {chat : group}}
+    }
 
 } 
 

@@ -32,7 +32,7 @@ const schema = new Schema<IChat>({
             return this.isGroup ?? false
         }
     },
-    name : {
+    group : {
         type : String,
         required : function(this){
             return this.isGroup ?? false

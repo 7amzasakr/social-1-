@@ -4,8 +4,8 @@ import { Types } from "mongoose";
 export interface IMessage {
     content : string
     createdBy : Types.ObjectId
-    createdAt : Date
-    updatedAt : Date
+    createdAt ?: Date
+    updatedAt ?: Date
 }
 
 export interface IChat {
@@ -14,6 +14,6 @@ export interface IChat {
     createdAt : Date
     updatedAt : Date
     isGroup : boolean
-    name : string
+    group : string
     roomId : string 
 }

@@ -34,8 +34,13 @@ const userSchema = new Schema<IUser>({
             return encryption(value)
         },
         get(value:string){
-            //return "0"
-            return decryption(value)
+            if(!value) return value
+            try{
+                return decryption(value)
+            }catch{
+                // value may already be decrypted when a populated user is serialized
+                return value
+            }
         }
     },
     age:Number,
